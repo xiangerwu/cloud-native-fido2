@@ -1,0 +1,11 @@
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+server_key/
+ssl/
+.git
+.venv
+env/
+ENV/
+node_modules/

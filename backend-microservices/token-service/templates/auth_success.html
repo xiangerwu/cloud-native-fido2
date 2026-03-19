@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>授權成功</title>
+    <style>
+        body {
+            font-family: "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+            margin: 0;
+            min-height: 100vh;
+            display: grid;
+            place-items: center;
+            background: #0f172a;
+            color: #e2e8f0;
+        }
+        .panel {
+            width: min(92vw, 460px);
+            border-radius: 14px;
+            background: #111827;
+            border: 1px solid #334155;
+            padding: 24px;
+            text-align: center;
+        }
+        button {
+            margin-top: 14px;
+            border: none;
+            border-radius: 10px;
+            padding: 10px 16px;
+            background: #22c55e;
+            color: #04130a;
+            font-weight: 700;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+<div class="panel">
+    <h2>授權已完成</h2>
+    <p id="statusText">可關閉此視窗回到原頁面。</p>
+    <button type="button" onclick="window.close()">關閉視窗</button>
+</div>
+
+<script>
+const status = {{ status | tojson }};
+const token = {{ token | tojson }};
+const state = {{ state | tojson }};
+const source = {{ source | tojson }};
+const dist = {{ dist | tojson }};
+const templateTargetOrigin = {{ target_origin | tojson }};
+const redirectUriRaw = {{ redirect_uri | tojson }};
+const redirectOrigin = {{ redirect_origin | tojson }};
+const statusText = document.getElementById("statusText");
+
+// 函式名稱: parseOrigin
+// 作用: 解析來源。
+// 參數: value (any) - 函式輸入參數
+// 回傳: any - 函式處理後的回傳資料
+
+function parseOrigin(value) {
+    if (!value || typeof value !== "string") return "";
+    try {
+        const parsed = new URL(value);
+        if (!["http:", "https:"].includes(parsed.protocol)) return "";
+        return parsed.origin;
+    } catch {
+        return "";
+    }
+}
+
+// 函式名稱: getTargetOrigin
+// 作用: 取得目標、來源。
+// 參數: 無
+// 回傳: any - 函式處理後的回傳資料
+
+function getTargetOrigin() {
+    return (
+        parseOrigin(templateTargetOrigin) ||
+        parseOrigin(source) ||
+        parseOrigin(dist) ||
+        window.location.origin
+    );
+}
+
+// 函式名稱: normalizeRedirectUri
+// 作用: 正規化導向、URI。
+// 參數: rawValue (any) - 函式輸入參數
+// 回傳: any - 函式處理後的回傳資料
+
+function normalizeRedirectUri(rawValue) {
+    if (!rawValue) return "";
+
+    if (rawValue.startsWith("/")) {
+        const base = getTargetOrigin();
+        try {
+            return new URL(rawValue, base).toString();
+        } catch {
+            return "";
+        }
+    }
+
+    try {
+        const parsed = new URL(rawValue);
+        const allowedOrigin = parseOrigin(redirectOrigin) || getTargetOrigin();
+        if (allowedOrigin && parsed.origin !== allowedOrigin) {
+            return "";
+        }
+        return parsed.toString();
+    } catch {
+        return "";
+    }
+}
+
+// 函式名稱: completeAuth
+// 作用: 整理授權結果並回傳給 opener 或導向目標頁。
+// 參數: 無
+// 回傳: any - 函式處理後的回傳資料
+
+(function completeAuth() {
+    try {
+        if (window.opener) {
+            window.opener.postMessage(
+                {
+                    status: status || "login_success",
+                    token,
+                    state
+                },
+                getTargetOrigin()
+            );
+        }
+
+        const redirectUri = normalizeRedirectUri(redirectUriRaw);
+        if (redirectUri) {
+            window.location.replace(redirectUri);
+            return;
+        }
+
+        if (window.opener) {
+            statusText.textContent = "授權結果已回傳，視窗即將關閉。";
+            setTimeout(() => window.close(), 300);
+            return;
+        }
+
+        statusText.textContent = "授權完成，請回到原頁面繼續操作。";
+    } catch (error) {
+        statusText.textContent = `授權完成，但回傳失敗：${error.message}`;
+    }
+})();
+</script>
+</body>
+</html>

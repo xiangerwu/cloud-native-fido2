@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OAuth 登入</title>
+    <style>
+        body {
+            font-family: "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+            margin: 0;
+            min-height: 100vh;
+            display: grid;
+            place-items: center;
+            background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+            color: #fff;
+        }
+        .card {
+            width: min(92vw, 420px);
+            padding: 28px;
+            border-radius: 16px;
+            background: rgba(255, 255, 255, 0.12);
+            backdrop-filter: blur(12px);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.35);
+        }
+        h2 {
+            margin-top: 0;
+            margin-bottom: 20px;
+            font-size: 24px;
+        }
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-size: 14px;
+            opacity: 0.9;
+        }
+        input {
+            width: 100%;
+            box-sizing: border-box;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            border-radius: 10px;
+            padding: 12px;
+            margin-bottom: 14px;
+            background: rgba(0, 0, 0, 0.2);
+            color: #fff;
+            font-size: 16px;
+        }
+        button {
+            width: 100%;
+            border: none;
+            border-radius: 10px;
+            padding: 12px;
+            background: #06b6d4;
+            color: #05121a;
+            font-weight: 700;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+        .status {
+            margin-top: 12px;
+            min-height: 24px;
+            font-size: 14px;
+            opacity: 0.95;
+            white-space: pre-wrap;
+        }
+    </style>
+</head>
+<body>
+<div class="card">
+    <h2>OAuth WebAuthn 登入</h2>
+    <label for="username">使用者名稱</label>
+    <input id="username" type="text" placeholder="請輸入使用者名稱" value="{{ username }}">
+    <button id="loginBtn" type="button">登入</button>
+    <div class="status" id="statusText"></div>
+</div>
+
+<script>
+const FALLBACK_WEBAUTHN_URL = {{ webauthn_url | tojson }};
+const templateTargetOrigin = {{ target_origin | tojson }};
+const templateRedirectOrigin = {{ redirect_origin | tojson }};
+const params = new URLSearchParams(window.location.search);
+const servedViaGateway = window.location.pathname.includes("/api/token/");
+const TOKEN_SERVICE_URL = servedViaGateway
+    ? `${window.location.origin}/api/token`
+    : window.location.origin;
+const WEB_AUTHN_URL = servedViaGateway
+    ? `${window.location.origin}/api/webauthn`
+    : FALLBACK_WEBAUTHN_URL;
+
+const loginBtn = document.getElementById("loginBtn");
+const statusText = document.getElementById("statusText");
+
+// 函式名稱: setStatus
+// 作用: 更新 OAuth 登入頁面的狀態提示文字。
+// 參數: message (any) - 函式輸入參數
+// 回傳: any - 函式處理後的回傳資料
+
+function setStatus(message) {
+    statusText.textContent = message || "";
+}
+
+function parseOrigin(value) {
+    if (!value || typeof value !== "string") return "";
+    try {
+        const parsed = new URL(value);
+        if (!["http:", "https:"].includes(parsed.protocol)) return "";
+        return parsed.origin;
+    } catch {
+        return "";
+    }
+}
+
+// 函式名稱: getPostMessageOrigin
+// 作用: 取得訊息、來源。
+// 參數: 無
+// 回傳: any - 函式處理後的回傳資料
+
+function getPostMessageOrigin() {
+    return (
+        parseOrigin(templateTargetOrigin) ||
+        parseOrigin(params.get("source")) ||
+        parseOrigin(params.get("dist")) ||
+        window.location.origin
+    );
+}
+
+// 函式名稱: normalizeRedirectUri
+// 作用: 正規化導向、URI。
+// 參數: rawValue (any) - 函式輸入參數
+//      fallbackOrigin (any) - 函式輸入參數
+// 回傳: any - 函式處理後的回傳資料
+
+function normalizeRedirectUri(rawValue, fallbackOrigin) {
+    if (!rawValue) return "";
+
+    if (rawValue.startsWith("/")) {
+        const base = parseOrigin(fallbackOrigin) || window.location.origin;
+        try {
+            return new URL(rawValue, base).toString();
+        } catch {
+            return "";
+        }
+    }
+
+    try {
+        const parsed = new URL(rawValue);
+        const allowedOrigin =
+            parseOrigin(templateRedirectOrigin) ||
+            parseOrigin(templateTargetOrigin) ||
+            parseOrigin(params.get("source")) ||
+            parseOrigin(params.get("dist"));
+
+        if (allowedOrigin && parsed.origin !== allowedOrigin) {
+            return "";
+        }
+        return parsed.toString();
+    } catch {
+        return "";
+    }
+}
+
+// 函式名稱: base64UrlToUint8Array
+// 作用: 將 Base64URL 字串轉換為 Uint8Array。
+// 參數: base64Url (any) - 函式輸入參數
+// 回傳: any - 函式處理後的回傳資料
+
+function base64UrlToUint8Array(base64Url) {
+    const normalized = base64Url.replace(/-/g, "+").replace(/_/g, "/");
+    const pad = "=".repeat((4 - (normalized.length % 4)) % 4);
+    const binary = atob(normalized + pad);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) {
+        bytes[i] = binary.charCodeAt(i);
+    }
+    return bytes;
+}
+
+// 函式名稱: uint8ArrayToBase64Url
+// 作用: 將 Uint8Array 轉換為 Base64URL 字串。
+// 參數: bytes (any) - 函式輸入參數
+// 回傳: any - 函式處理後的回傳資料
+
+function uint8ArrayToBase64Url(bytes) {
+    const binary = String.fromCharCode(...bytes);
+    return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function arrayBufferToBase64Url(buffer) {
+    if (!buffer || !(buffer instanceof ArrayBuffer)) {
+        return "";
+    }
+    return uint8ArrayToBase64Url(new Uint8Array(buffer));
+}
+
+// 函式名稱: credentialToJSON
+// 作用: 將 WebAuthn 憑證物件遞迴轉為可序列化 JSON。
+// 參數: credential (any) - 函式輸入參數
+// 回傳: any - 函式處理後的回傳資料
+
+function credentialToJSON(credential) {
+    if (!credential) return null;
+    const responseKeys = [
+        "attestationObject",
+        "authenticatorData",
+        "clientDataJSON",
+        "signature",
+        "publicKey",
+        "userHandle"
+    ];
+    const serialized = {
+        id: credential.id || "",
+        rawId: credential.rawId ? arrayBufferToBase64Url(credential.rawId) : "",
+        type: credential.type || "public-key",
+        authenticatorAttachment: credential.authenticatorAttachment || null,
+        clientExtensionResults: credential.getClientExtensionResults
+            ? credential.getClientExtensionResults()
+            : {},
+        response: {}
+    };
+    for (const key of responseKeys) {
+        serialized.response[key] = credential.response[key]
+            ? arrayBufferToBase64Url(credential.response[key])
+            : "";
+    }
+    serialized.response.transports = credential.response.transports || [];
+    return serialized;
+}
+
+// 函式名稱: sendRequest
+// 作用: 呼叫後端 API 並統一處理 JSON 與錯誤回應。
+// 參數: url (any) - 函式輸入參數
+//      method (any) - 函式輸入參數
+//      data (any) - 函式輸入參數
+// 回傳: Promise<any> - 函式處理後的回傳資料
+
+async function sendRequest(url, method, data) {
+    const response = await fetch(url, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: data ? JSON.stringify(data) : null,
+        credentials: "include"
+    });
+    const text = await response.text();
+    let payload;
+    try {
+        payload = JSON.parse(text);
+    } catch {
+        payload = { error: "後端回傳非 JSON", raw: text };
+    }
+    if (!response.ok) {
+        throw new Error(payload.error || `HTTP ${response.status}`);
+    }
+    return payload;
+}
+
+// 函式名稱: oauthLogin
+// 作用: 呼叫 WebAuthn 登入流程並送出 assertion。
+// 參數: 無
+// 回傳: Promise<any> - 函式處理後的回傳資料
+
+async function oauthLogin() {
+    const username = document.getElementById("username").value.trim();
+    if (!username) {
+        setStatus("請輸入使用者名稱");
+        return;
+    }
+
+    const state = (params.get("state") || "").trim();
+    if (!state) {
+        setStatus("缺少 state 參數，請重新發起 OAuth 流程。");
+        return;
+    }
+
+    loginBtn.disabled = true;
+    try {
+        setStatus("取得驗證挑戰中...");
+        const options = await sendRequest(`${WEB_AUTHN_URL}/authentication/begin`, "POST", { username });
+
+        if (!options || !options.publicKey) {
+            throw new Error("驗證挑戰格式錯誤");
+        }
+
+        options.publicKey.challenge = base64UrlToUint8Array(options.publicKey.challenge);
+        options.publicKey.allowCredentials = (options.publicKey.allowCredentials || []).map((cred) => ({
+            id: base64UrlToUint8Array(cred.id),
+            type: cred.type
+        }));
+
+        setStatus("請完成裝置驗證...");
+        const assertion = await navigator.credentials.get({ publicKey: options.publicKey });
+
+        const verifyPayload = {
+            username,
+            source: params.get("source"),
+            dist: params.get("dist"),
+            credential: credentialToJSON(assertion)
+        };
+
+        const verifyResult = await sendRequest(
+            `${WEB_AUTHN_URL}/authentication/verify-credential?from_oauth=1`,
+            "POST",
+            verifyPayload
+        );
+
+        const token = verifyResult.access_token || verifyResult.token || null;
+        if (!token) {
+            throw new Error("驗證成功但未取得 token");
+        }
+
+        await sendRequest(`${TOKEN_SERVICE_URL}/oauth2/session`, "POST", { access_token: token });
+
+        setStatus("登入成功，正在回傳授權結果...");
+        if (window.opener) {
+            window.opener.postMessage(
+                {
+                    status: "login_success",
+                    token,
+                    state
+                },
+                getPostMessageOrigin()
+            );
+        }
+
+        const redirectUri = normalizeRedirectUri(
+            params.get("redirect_uri"),
+            getPostMessageOrigin()
+        );
+        if (redirectUri) {
+            window.location.href = redirectUri;
+            return;
+        }
+        window.close();
+    } catch (error) {
+        setStatus(`登入失敗：${error.message}`);
+    } finally {
+        loginBtn.disabled = false;
+    }
+}
+
+loginBtn.addEventListener("click", oauthLogin);
+</script>
+</body>
+</html>

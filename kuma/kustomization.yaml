@@ -1,0 +1,7 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - namespace-mesh-binding.yaml
+  - mesh.yaml
+  - traffic-permission-allow-namespace.yaml

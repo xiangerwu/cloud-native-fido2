@@ -1,0 +1,92 @@
+# ========================
+# 作業系統 / 編輯器
+# ========================
+.DS_Store
+Thumbs.db
+Desktop.ini
+.idea/
+.vscode/
+*.swp
+*.swo
+*.tmp
+*.bak
+
+# ========================
+# Python
+# ========================
+__pycache__/
+**/__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+.ipynb_checkpoints/
+
+# ========================
+# 虛擬環境
+# ========================
+venv/
+.venv/
+env/
+ENV/
+
+# ========================
+# 環境變數 / 本機設定
+# ========================
+.env
+.env.*
+!.env.example
+*.env.local
+*.local
+
+# ========================
+# 前端相依與建置輸出
+# ========================
+node_modules/
+static/node_modules/
+dist/
+build/
+coverage/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ========================
+# 執行期輸出 / 日誌
+# ========================
+*.log
+*.pid
+*.seed
+
+# ========================
+# 本機資料庫
+# ========================
+*.db
+*.sqlite
+*.sqlite3
+
+# ========================
+# 憑證 / 金鑰 / 敏感檔案
+# ========================
+SSL/*
+!SSL/README.md
+server_key/
+SSL_file/
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+
+# ========================
+# Docker / K8s 本機覆寫
+# ========================
+docker-compose.override.yml
+k8s/generated/
+kuma/generated/

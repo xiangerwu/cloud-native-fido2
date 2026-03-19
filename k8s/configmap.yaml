@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: microservice-fido2-config
+data:
+  # 對外網域（請依實際 DNS 調整）
+  ENTRANCE_ORIGIN: "https://entrance.local"
+  FIDO2_ORIGIN: "https://fido2.local"
+  TOKEN_ORIGIN: "https://token.local"
+  RP_ID: "fido2.local"
+
+  # 服務間 URL
+  IDENTITY_SERVICE_URL: "http://identity-service:5001"
+  WEBAUTHN_SERVICE_URL: "http://webauthn-service:5002"
+  TOKEN_SERVICE_URL: "http://token-service:5003"
+  LDAP_SERVICE_URL: "http://ldap-service:5004"
+  PDP_SERVICE_URL: "http://pdp-service:1919"

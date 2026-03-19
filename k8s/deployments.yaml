@@ -1,0 +1,404 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend-entrance
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: frontend-entrance
+  template:
+    metadata:
+      labels:
+        app: frontend-entrance
+    spec:
+      containers:
+        - name: frontend-entrance
+          image: microservice_fido2-frontend-entrance:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 5000
+          env:
+            - name: FLASK_ENV
+              value: production
+            - name: PYTHONUNBUFFERED
+              value: "1"
+            - name: ORIGIN
+              valueFrom:
+                configMapKeyRef:
+                  name: microservice-fido2-config
+                  key: ENTRANCE_ORIGIN
+            - name: CORS_ORIGINS
+              value: "https://entrance.local,https://fido2.local,https://token.local"
+            - name: PDP_URL
+              value: "http://pdp-service:1919/"
+            - name: PDP_TIMEOUT
+              value: "25"
+            - name: FIDO2_JWKS
+              value: "http://token-service:5003/oauth2/jwks.json"
+            - name: FORCE_HTTPS
+              value: "true"
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 5000
+            initialDelaySeconds: 8
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 5000
+            initialDelaySeconds: 20
+            periodSeconds: 20
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend-fido2
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: frontend-fido2
+  template:
+    metadata:
+      labels:
+        app: frontend-fido2
+    spec:
+      containers:
+        - name: frontend-fido2
+          image: microservice_fido2-frontend-fido2:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 80
+          env:
+            - name: API_IDENTITY
+              value: "http://identity-service:5001"
+            - name: API_WEBAUTHN
+              value: "http://webauthn-service:5002"
+            - name: API_TOKEN
+              value: "http://token-service:5003"
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 80
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 80
+            initialDelaySeconds: 20
+            periodSeconds: 20
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: identity-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: identity-service
+  template:
+    metadata:
+      labels:
+        app: identity-service
+    spec:
+      volumes:
+        - name: ssl
+          secret:
+            secretName: microservice-fido2-ssl
+        - name: identity-db
+          persistentVolumeClaim:
+            claimName: identity-db-pvc
+      containers:
+        - name: identity-service
+          image: microservice_fido2-identity-service:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 5001
+          env:
+            - name: FLASK_ENV
+              value: production
+            - name: PYTHONUNBUFFERED
+              value: "1"
+            - name: ORIGIN
+              value: "https://fido2.local,https://token.local"
+            - name: DB_PATH
+              value: "/app/Database/fido2_user.db"
+            - name: SSL_KEY_PATH
+              value: "/ssl/private.key"
+            - name: SSL_CRT_PATH
+              value: "/ssl/certificate.crt"
+          volumeMounts:
+            - name: ssl
+              mountPath: /ssl
+              readOnly: true
+            - name: identity-db
+              mountPath: /app/Database
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 5001
+            initialDelaySeconds: 8
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 5001
+            initialDelaySeconds: 20
+            periodSeconds: 20
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: webauthn-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: webauthn-service
+  template:
+    metadata:
+      labels:
+        app: webauthn-service
+    spec:
+      volumes:
+        - name: ssl
+          secret:
+            secretName: microservice-fido2-ssl
+      containers:
+        - name: webauthn-service
+          image: microservice_fido2-webauthn-service:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 5002
+          env:
+            - name: FLASK_ENV
+              value: production
+            - name: PYTHONUNBUFFERED
+              value: "1"
+            - name: ORIGIN
+              value: "https://fido2.local,https://entrance.local,https://token.local"
+            - name: RP_ID
+              valueFrom:
+                configMapKeyRef:
+                  name: microservice-fido2-config
+                  key: RP_ID
+            - name: IDENTITY_SERVICE_URL
+              value: "http://identity-service:5001"
+            - name: TOKEN_SERVICE_URL
+              value: "http://token-service:5003"
+            - name: LDAP_SERVICE_URL
+              value: "http://ldap-service:5004"
+            - name: SSL_KEY_PATH
+              value: "/ssl/private.key"
+            - name: SSL_CRT_PATH
+              value: "/ssl/certificate.crt"
+            - name: TOKEN_COOKIE_NAME
+              value: "fido2_token"
+            - name: TOKEN_COOKIE_SECURE
+              value: "true"
+            - name: TOKEN_COOKIE_SAMESITE
+              value: "Lax"
+          volumeMounts:
+            - name: ssl
+              mountPath: /ssl
+              readOnly: true
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 5002
+            initialDelaySeconds: 8
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 5002
+            initialDelaySeconds: 20
+            periodSeconds: 20
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: token-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: token-service
+  template:
+    metadata:
+      labels:
+        app: token-service
+    spec:
+      volumes:
+        - name: ssl
+          secret:
+            secretName: microservice-fido2-ssl
+      containers:
+        - name: token-service
+          image: microservice_fido2-token-service:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 5003
+          env:
+            - name: FLASK_ENV
+              value: production
+            - name: PYTHONUNBUFFERED
+              value: "1"
+            - name: ORIGIN
+              value: "https://fido2.local,https://token.local,https://entrance.local"
+            - name: WEBAUTHN_PUBLIC_URL
+              value: "http://webauthn-service:5002"
+            - name: SSL_KEY_PATH
+              value: "/ssl/private.key"
+            - name: SSL_CRT_PATH
+              value: "/ssl/certificate.crt"
+            - name: TOKEN_COOKIE_NAME
+              value: "fido2_token"
+            - name: TOKEN_COOKIE_SECURE
+              value: "true"
+            - name: TOKEN_COOKIE_SAMESITE
+              value: "Lax"
+          volumeMounts:
+            - name: ssl
+              mountPath: /ssl
+              readOnly: true
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 5003
+            initialDelaySeconds: 8
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 5003
+            initialDelaySeconds: 20
+            periodSeconds: 20
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ldap-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ldap-service
+  template:
+    metadata:
+      labels:
+        app: ldap-service
+    spec:
+      containers:
+        - name: ldap-service
+          image: microservice_fido2-ldap-service:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 5004
+          env:
+            - name: FLASK_ENV
+              value: production
+            - name: PYTHONUNBUFFERED
+              value: "1"
+            - name: ORIGIN
+              value: "https://entrance.local,https://fido2.local"
+            - name: LDAP_MOCK
+              value: "true"
+            - name: LDAP_FORCE_CONNECT
+              value: "false"
+            - name: LDAP_MOCK_USERS
+              value: "demo-user:1,admin:5"
+            - name: IDENTITY_SERVICE_URL
+              value: "http://identity-service:5001"
+            - name: IDENTITY_SYNC_TIMEOUT
+              value: "8"
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 5004
+            initialDelaySeconds: 8
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 5004
+            initialDelaySeconds: 20
+            periodSeconds: 20
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pdp-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: pdp-service
+  template:
+    metadata:
+      labels:
+        app: pdp-service
+    spec:
+      volumes:
+        - name: ssl
+          secret:
+            secretName: microservice-fido2-ssl
+      containers:
+        - name: pdp-service
+          image: microservice_fido2-pdp-service:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 1919
+          env:
+            - name: FLASK_ENV
+              value: production
+            - name: PYTHONUNBUFFERED
+              value: "1"
+            - name: ORIGIN
+              value: "https://entrance.local"
+            - name: CORS_ORIGINS
+              value: "https://entrance.local,https://fido2.local,https://token.local"
+            - name: PDP_TOKEN_ISSUER
+              value: "https://entrance.local"
+            - name: JWT_TRUSTED_ISSUERS
+              value: "https://fido2.local,https://token.local,https://entrance.local"
+            - name: PDP_SOURCE
+              value: "https://entrance.local"
+            - name: PDP_DIST
+              value: "https://entrance.local"
+            - name: FIDO2_URL
+              value: "http://webauthn-service:5002/"
+            - name: OAUTH_URL
+              value: "http://token-service:5003/"
+            - name: LDAP_SERVICE_URL
+              value: "http://ldap-service:5004"
+            - name: LDAP_SERVICE_TIMEOUT
+              value: "8"
+            - name: FIDO2_TIMEOUT
+              value: "25"
+            - name: LDAP_MOCK
+              value: "true"
+            - name: SSL_KEY_PATH
+              value: "/ssl/private.key"
+            - name: SSL_CRT_PATH
+              value: "/ssl/certificate.crt"
+          volumeMounts:
+            - name: ssl
+              mountPath: /ssl
+              readOnly: true
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 1919
+            initialDelaySeconds: 8
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 1919
+            initialDelaySeconds: 20
+            periodSeconds: 20
