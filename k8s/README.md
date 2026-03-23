@@ -12,19 +12,67 @@
 
 - 叢集可用 `kubectl` 操作
 - 已安裝 Ingress Controller（例如 NGINX Ingress）
-- 已可拉取或可存取下列映像
+- 已可拉取或可存取下列映像（`tag` 預設 `main`）
 
 ```text
-microservice_fido2-frontend-entrance:latest
-microservice_fido2-frontend-fido2:latest
-microservice_fido2-identity-service:latest
-microservice_fido2-webauthn-service:latest
-microservice_fido2-token-service:latest
-microservice_fido2-ldap-service:latest
-microservice_fido2-pdp-service:latest
+ghcr.io/xiangerwu/cloud-native-fido2-frontend-entrance:main
+ghcr.io/xiangerwu/cloud-native-fido2-frontend-fido2:main
+ghcr.io/xiangerwu/cloud-native-fido2-identity-service:main
+ghcr.io/xiangerwu/cloud-native-fido2-webauthn-service:main
+ghcr.io/xiangerwu/cloud-native-fido2-token-service:main
+ghcr.io/xiangerwu/cloud-native-fido2-ldap-service:main
+ghcr.io/xiangerwu/cloud-native-fido2-pdp-service:main
 ```
 
-## 2) 建立憑證 Secret
+## 2) 先建立映像（image-based）
+
+可擇一使用：
+
+- GitHub Actions：push 到 `main` 後自動執行 `.github/workflows/publish-images.yml`
+- 本機手動建置推送：
+
+```bash
+# Linux / macOS
+chmod +x scripts/build-images.sh
+./scripts/build-images.sh ghcr.io/xiangerwu main push
+```
+
+```powershell
+# Windows PowerShell
+pwsh ./scripts/build-images.ps1 -RegistryPrefix ghcr.io/xiangerwu -Tag main -Mode push
+```
+
+若 GHCR 套件是 private，請先建立 pull secret：
+
+```bash
+kubectl -n microservice-fido2 create secret docker-registry ghcr-creds \
+  --docker-server=ghcr.io \
+  --docker-username=<github-user> \
+  --docker-password=<github-pat> \
+  --docker-email=<email>
+```
+
+### DNS 不穩定時（先打包再匯入）
+
+若 VM DNS 不穩，建議在可連網主機先打包映像，再匯入每台 K8s 節點。
+
+```bash
+# 先在可連網主機 build（不 push 也可以）
+./scripts/build-images.sh ghcr.io/xiangerwu main build
+
+# 打包成單一 tar
+./scripts/package-images.sh ghcr.io/xiangerwu main bundles/cloud-native-fido2-images-main.tar
+```
+
+把 tar 傳到每台節點後，在每台節點都匯入一次：
+
+```bash
+sudo ./scripts/import-images-k8s.sh /tmp/cloud-native-fido2-images-main.tar
+```
+
+注意：叢集有多個 worker 時，若只匯入其中一台，排程到其他節點仍可能出現 `ImagePullBackOff`。
+
+## 3) 建立憑證 Secret
 
 先建立 namespace 與憑證 Secret：
 
@@ -40,13 +88,13 @@ kubectl -n microservice-fido2 create secret tls microservice-fido2-tls \
   --cert SSL/certificate.crt
 ```
 
-## 3) 套用清單
+## 4) 套用清單
 
 ```bash
 kubectl apply -k k8s/
 ```
 
-## 4) 驗證部署
+## 5) 驗證部署
 
 ```bash
 kubectl -n microservice-fido2 get pods
@@ -54,13 +102,14 @@ kubectl -n microservice-fido2 get svc
 kubectl -n microservice-fido2 get ingress
 ```
 
-## 5) 常見調整
+## 6) 常見調整
 
 - 修改 `configmap.yaml` 的 `RP_ID` 與各服務對外網域
 - 修改 `ingress.yaml` 的 host 與 TLS secret
-- 依你的 registry 調整 `deployments.yaml` 的 image
+- 依你的 registry 與 tag 調整 `deployments.yaml` 的 image
+- 若使用 private registry，部署中需加上 `imagePullSecrets`
 
-## 6) 重要限制
+## 7) 重要限制
 
 - 目前 identity-service 使用 SQLite + PVC，建議僅作單副本或開發用途。
 - 正式環境建議改為外部資料庫（例如 PostgreSQL）再搭配 migration。

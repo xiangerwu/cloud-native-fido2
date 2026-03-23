@@ -12,9 +12,18 @@ spec:
       labels:
         app: frontend-entrance
     spec:
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: node-role.kubernetes.io/control-plane
+                    operator: DoesNotExist
+                  - key: node-role.kubernetes.io/master
+                    operator: DoesNotExist
       containers:
         - name: frontend-entrance
-          image: microservice_fido2-frontend-entrance:latest
+          image: ghcr.io/xiangerwu/cloud-native-fido2-frontend-entrance:main
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 5000
@@ -65,9 +74,18 @@ spec:
       labels:
         app: frontend-fido2
     spec:
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: node-role.kubernetes.io/control-plane
+                    operator: DoesNotExist
+                  - key: node-role.kubernetes.io/master
+                    operator: DoesNotExist
       containers:
         - name: frontend-fido2
-          image: microservice_fido2-frontend-fido2:latest
+          image: ghcr.io/xiangerwu/cloud-native-fido2-frontend-fido2:main
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 80
@@ -105,6 +123,15 @@ spec:
       labels:
         app: identity-service
     spec:
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: node-role.kubernetes.io/control-plane
+                    operator: DoesNotExist
+                  - key: node-role.kubernetes.io/master
+                    operator: DoesNotExist
       volumes:
         - name: ssl
           secret:
@@ -114,7 +141,7 @@ spec:
             claimName: identity-db-pvc
       containers:
         - name: identity-service
-          image: microservice_fido2-identity-service:latest
+          image: ghcr.io/xiangerwu/cloud-native-fido2-identity-service:main
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 5001
@@ -164,13 +191,22 @@ spec:
       labels:
         app: webauthn-service
     spec:
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: node-role.kubernetes.io/control-plane
+                    operator: DoesNotExist
+                  - key: node-role.kubernetes.io/master
+                    operator: DoesNotExist
       volumes:
         - name: ssl
           secret:
             secretName: microservice-fido2-ssl
       containers:
         - name: webauthn-service
-          image: microservice_fido2-webauthn-service:latest
+          image: ghcr.io/xiangerwu/cloud-native-fido2-webauthn-service:main
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 5002
@@ -233,13 +269,22 @@ spec:
       labels:
         app: token-service
     spec:
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: node-role.kubernetes.io/control-plane
+                    operator: DoesNotExist
+                  - key: node-role.kubernetes.io/master
+                    operator: DoesNotExist
       volumes:
         - name: ssl
           secret:
             secretName: microservice-fido2-ssl
       containers:
         - name: token-service
-          image: microservice_fido2-token-service:latest
+          image: ghcr.io/xiangerwu/cloud-native-fido2-token-service:main
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 5003
@@ -293,9 +338,18 @@ spec:
       labels:
         app: ldap-service
     spec:
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: node-role.kubernetes.io/control-plane
+                    operator: DoesNotExist
+                  - key: node-role.kubernetes.io/master
+                    operator: DoesNotExist
       containers:
         - name: ldap-service
-          image: microservice_fido2-ldap-service:latest
+          image: ghcr.io/xiangerwu/cloud-native-fido2-ldap-service:main
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 5004
@@ -343,13 +397,22 @@ spec:
       labels:
         app: pdp-service
     spec:
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: node-role.kubernetes.io/control-plane
+                    operator: DoesNotExist
+                  - key: node-role.kubernetes.io/master
+                    operator: DoesNotExist
       volumes:
         - name: ssl
           secret:
             secretName: microservice-fido2-ssl
       containers:
         - name: pdp-service
-          image: microservice_fido2-pdp-service:latest
+          image: ghcr.io/xiangerwu/cloud-native-fido2-pdp-service:main
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 1919
