@@ -1,6 +1,6 @@
 # Kubernetes 部署說明
 
-本目錄提供 `MicroService_Fido2` 在 Kubernetes 的可運行部署清單，包含：
+本目錄提供 `MicroService_Fido2` 在 Kubernetes 的基礎部署清單，包含：
 
 - Namespace
 - ConfigMap
@@ -12,22 +12,67 @@
 
 - 叢集可用 `kubectl` 操作
 - 已安裝 Ingress Controller（例如 NGINX Ingress）
-- `k8s-cloud-master` 節點可存取專案程式碼路徑（`hostPath`）：
+- 已可拉取或可存取下列映像（`tag` 預設 `main`）
 
 ```text
-/home/k8s-cloud-admin/cloud-native-fido2/frontend-entrance
-/home/k8s-cloud-admin/cloud-native-fido2/frontend-fido2
-/home/k8s-cloud-admin/cloud-native-fido2/backend-microservices/identity-service
-/home/k8s-cloud-admin/cloud-native-fido2/backend-microservices/webauthn-service
-/home/k8s-cloud-admin/cloud-native-fido2/backend-microservices/token-service
-/home/k8s-cloud-admin/cloud-native-fido2/backend-microservices/ldap-service
-/home/k8s-cloud-admin/cloud-native-fido2/backend-microservices/pdp-service
-/home/k8s-cloud-admin/cloud-native-fido2/backend-microservices/shared
+ghcr.io/xiangerwu/cloud-native-fido2-frontend-entrance:main
+ghcr.io/xiangerwu/cloud-native-fido2-frontend-fido2:main
+ghcr.io/xiangerwu/cloud-native-fido2-identity-service:main
+ghcr.io/xiangerwu/cloud-native-fido2-webauthn-service:main
+ghcr.io/xiangerwu/cloud-native-fido2-token-service:main
+ghcr.io/xiangerwu/cloud-native-fido2-ldap-service:main
+ghcr.io/xiangerwu/cloud-native-fido2-pdp-service:main
 ```
 
-- 節點可拉取基底映像：`python:3.11-slim`、`nginx:1.27-alpine`
+## 2) 先建立映像（image-based）
 
-## 2) 建立憑證 Secret
+可擇一使用：
+
+- GitHub Actions：push 到 `main` 後自動執行 `.github/workflows/publish-images.yml`
+- 本機手動建置推送：
+
+```bash
+# Linux / macOS
+chmod +x scripts/build-images.sh
+./scripts/build-images.sh ghcr.io/xiangerwu main push
+```
+
+```powershell
+# Windows PowerShell
+pwsh ./scripts/build-images.ps1 -RegistryPrefix ghcr.io/xiangerwu -Tag main -Mode push
+```
+
+若 GHCR 套件是 private，請先建立 pull secret：
+
+```bash
+kubectl -n microservice-fido2 create secret docker-registry ghcr-creds \
+  --docker-server=ghcr.io \
+  --docker-username=<github-user> \
+  --docker-password=<github-pat> \
+  --docker-email=<email>
+```
+
+### DNS 不穩定時（先打包再匯入）
+
+若 VM DNS 不穩，建議在可連網主機先打包映像，再匯入每台 K8s 節點。
+
+```bash
+# 先在可連網主機 build（不 push 也可以）
+./scripts/build-images.sh ghcr.io/xiangerwu main build
+
+# 打包成單一 tar
+./scripts/package-images.sh ghcr.io/xiangerwu main bundles/cloud-native-fido2-images-main.tar
+```
+
+把 tar 傳到每台節點後，在每台節點都匯入一次：
+
+```bash
+sudo ./scripts/import-images-k8s.sh /tmp/cloud-native-fido2-images-main.tar
+```
+
+注意：叢集有多個 worker 時，若只匯入其中一台，排程到其他節點仍可能出現 `ImagePullBackOff`。
+
+## 3) 建立憑證 Secret
 
 先建立 namespace 與憑證 Secret：
 
@@ -43,44 +88,29 @@ kubectl -n microservice-fido2 create secret tls microservice-fido2-tls \
   --cert SSL/certificate.crt
 ```
 
-## 3) 套用清單
+## 4) 套用清單
 
 ```bash
 kubectl apply -k k8s/
 ```
 
-目前預設設定：
-
-- namespace 會自動加上 `kuma.io/sidecar-injection=disabled`
-- namespace 會自動綁定 `kuma.io/mesh=default`
-- 會建立同 namespace 互通的 `TrafficPermission`
-- 各服務 Pod 使用官方 PyPI 安裝套件（`https://pypi.org/simple`）
-
-## 4) 驗證部署
+## 5) 驗證部署
 
 ```bash
 kubectl -n microservice-fido2 get pods
 kubectl -n microservice-fido2 get svc
 kubectl -n microservice-fido2 get ingress
-kubectl -n microservice-fido2 get pvc
 ```
 
-## 5) 常見調整
+## 6) 常見調整
 
 - 修改 `configmap.yaml` 的 `RP_ID` 與各服務對外網域
 - 修改 `ingress.yaml` 的 host 與 TLS secret
-- 若改為自建映像部署，請把 `deployments.yaml` 的 `image` 與 `command/args` 改回 image-based 啟動流程
-- 若要恢復 Kuma sidecar，請先確認網路與 DNS 路徑，再把 namespace 的 `kuma.io/sidecar-injection` 改回 `enabled`
+- 依你的 registry 與 tag 調整 `deployments.yaml` 的 image
+- 若使用 private registry，部署中需加上 `imagePullSecrets`
 
-## 6) 重要限制
+## 7) 重要限制
 
 - 目前 identity-service 使用 SQLite + PVC，建議僅作單副本或開發用途。
 - 正式環境建議改為外部資料庫（例如 PostgreSQL）再搭配 migration。
 - `RP_ID`、Ingress host、`ORIGIN` 必須一致，否則 WebAuthn 會出現 origin 驗證失敗。
-- `hostPath` 依賴節點本機路徑，屬開發/驗證配置，不建議直接用於正式環境。
-
-## 7) Kuma Sidecar 單服務測試
-
-若要先用單一服務驗證 sidecar 注入，請參考：
-
-- `k8s/SIDECAR_CANARY.md`

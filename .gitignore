@@ -90,3 +90,6 @@ SSL_file/
 docker-compose.override.yml
 k8s/generated/
 kuma/generated/
+bundles/
+*.tar
+*.tar.gz
