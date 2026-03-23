@@ -1,47 +1,64 @@
 # frontend-fido2
 
-主線前端頁面，對接 `identity-service`、`webauthn-service`、`token-service`。
+FIDO2 主前端（Nginx 靜態站），對接以下微服務：
 
-## 功能
+- `identity-service`：使用者清單與資料清除
+- `webauthn-service`：WebAuthn 註冊與登入驗證
+- `token-service`：登入 Session、JWT 與登出
 
-- WebAuthn 註冊/登入
-- 使用者清單顯示
-- 登入紀錄顯示（走 `webauthn-service /authentication/user-log`）
-- 清除資料（`identity-service /clear`）
-- 登出（`token-service /logout`）
+## 主要功能
 
-> OAuth 入口按鈕目前已隱藏（保留後端相容路由）。
-> 若後續啟用，前端會以隨機 `state` 發起請求，並在 `postMessage` 回傳時驗證 `origin/state` 後再建立 session cookie。
+- WebAuthn 註冊（`/register/begin`、`/register/finish`）
+- WebAuthn 登入（`/authentication/begin`、`/authentication/finish`）
+- 使用者清單顯示（`/users`）
+- 登入紀錄顯示（`/authentication/user-log`）
+- 清除資料（`/clear`）
+- 登出（`/logout`）
 
-## 啟動
+> OAuth 相容按鈕目前預設隱藏（前端元素為 `d-none`），但相容流程與後端路由仍保留。
 
-### 本機靜態伺服器
+## 目錄結構
+
+```text
+frontend-fido2/
+├─ Dockerfile
+├─ nginx.conf
+├─ templates/index.html
+└─ static/
+   ├─ css/style.css
+   └─ js/
+      ├─ script.js
+      └─ web_functions.js
+```
+
+## 啟動方式
+
+### Docker（建議）
+
+```bash
+docker compose up -d --build frontend-fido2
+```
+
+開啟：`http://localhost:5500/`
+
+### 本機靜態伺服器（開發除錯）
 
 ```bash
 cd frontend-fido2
 python -m http.server 5500 --bind 127.0.0.1
 ```
 
-瀏覽：`http://localhost:5500/templates/index.html`
+開啟：`http://localhost:5500/templates/index.html`
 
-### Docker
+## API 路由策略
 
-```bash
-docker build -t frontend-fido2 .
-docker run -p 5500:80 frontend-fido2
-```
+- 以 Docker 運行時，Nginx 反向代理如下：
+  - `/api/identity/*` -> `identity-service:5001`
+  - `/api/webauthn/*` -> `webauthn-service:5002`
+  - `/api/token/*` -> `token-service:5003`
+- Nginx 明確阻擋：`/api/identity/internal/*`
 
-瀏覽：`http://localhost:5500/`
+## 注意事項
 
-## API 位址策略
-
-- 若路徑為 `/templates/*`，直接連 `http://localhost:5001~5003`
-- 其餘路徑走同源代理：
-  - `/api/identity`
-  - `/api/webauthn`
-  - `/api/token`
-
-## 安全規格
-
-- Nginx 已封鎖 `/api/identity/internal/*` 直連。
-- 前端不再直接請求 `identity-service /internal/login-logs/*`。
+- 請確保 RP ID 與 Origin 一致，避免 WebAuthn 驗證出現 `Invalid origin in CollectedClientData`。
+- 若使用 cookie session（`fido2_token`），前後端 `ORIGIN`、CORS 與 `credentials` 設定需一致。

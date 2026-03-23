@@ -1,16 +1,16 @@
 # pdp-service
 
-PDP（Policy Decision Point）微服務，整合：
+PDP（Policy Decision Point）服務，負責：
 
-- WebAuthn 驗證流程代理（呼叫 `webauthn-service`）
-- LDAP 權限查詢/管理（支援 `LDAP_MOCK=true`）
-- 可透過 `LDAP_SERVICE_URL` 對接外部 `ldap-service`（失敗時退回本地 LDAP manager）
-- 依登入結果簽發 PDP 專屬 JWT
-- 授權決策 API（`/authz-check`）
+- 封裝入口註冊 / 登入流程（橋接 webauthn-service）
+- 權限決策（`/authz-check`）
+- LDAP 權限查詢與管理（可接 ldap-service）
+- 簽發 PDP 專用 JWT
 
-## 主要路由
+## 路由
 
 ```http
+GET  /
 GET  /health
 POST /register-begin
 POST /register-end
@@ -20,34 +20,32 @@ POST /authz-check
 POST /ldap-api
 ```
 
-## 註冊流程（目前規格）
+## 流程重點
 
-- `POST /register-begin`：不再要求使用者先存在於 AD，可直接開始 WebAuthn 註冊。
-- `POST /register-end`：WebAuthn 註冊成功後，才寫入 LDAP/AD 名單（若已存在則視為成功）。
+- 註冊時不要求使用者先存在 LDAP。
+- 註冊成功後再寫入 LDAP（已存在視為可接受結果）。
+- `authz-check` 會比對目標資源與使用者權限，回傳 allow/deny。
+- 權限有變化時可回傳 `reJWT` 供上游更新 cookie。
 
-## 與現有微服務的關係
+## 與其他服務關係
 
-- 呼叫 `webauthn-service`：
-  - `POST /register`
-  - `POST /register/store-credential`
-  - `POST /authentication/verify-username`
-  - `POST /authentication/verify-credential`
-- 驗證上游 JWT 時，允許多個 issuer（`JWT_TRUSTED_ISSUERS`）。
-- 簽發 PDP token 的 issuer 可由 `PDP_TOKEN_ISSUER` 控制。
+- webauthn-service：註冊與登入驗證
+- ldap-service：查詢/建立/更新權限（優先走 `LDAP_SERVICE_URL`）
+- token-service：JWT 驗證與相容流程配合
 
-## 重要環境變數
+## 常用環境變數
 
 - `ORIGIN`
 - `CORS_ORIGINS`
 - `PDP_TOKEN_ISSUER`
 - `JWT_TRUSTED_ISSUERS`
 - `FIDO2_URL`
-- `SSL_KEY_PATH`
-- `SSL_CRT_PATH`
-- `LDAP_MOCK`
-- `LDAP_FORCE_CONNECT`
+- `OAUTH_URL`
 - `LDAP_SERVICE_URL`
 - `LDAP_SERVICE_TIMEOUT`
+- `LDAP_MOCK`
+- `SSL_KEY_PATH`
+- `SSL_CRT_PATH`
 
 完整範例見 `.env.example`。
 
@@ -60,7 +58,7 @@ pip install -r requirements.txt
 python app.py
 ```
 
-### Docker（在專案根目錄）
+### Docker（專案根目錄）
 
 ```bash
 docker compose up -d --build pdp-service

@@ -1,16 +1,27 @@
 # shared
 
-`shared/` 提供各微服務共用的設定與工具模組。
+`shared/` 是後端微服務共用模組，避免在各服務重複維護設定與安全邏輯。
 
-## 主要檔案
+## 目錄內容
 
-- `config.py`：環境變數與預設值（RP、ORIGIN、JWT、cookie、SSL 路徑等）
-- `fido_server.py`：FIDO2 相關輔助
-- `security.py`：安全相關工具函式
+- `config.py`
+  - 共用環境變數解析
+  - `RP_ID`、`ORIGIN`、cookie、SSL 路徑等預設值
+- `fido_server.py`
+  - FIDO2 server 建立輔助函式
+- `security.py`
+  - 安全相關工具（來源檢查、字串處理等）
 
-## 共享重點
+## 使用原則
 
-- 三個服務都透過 `shared.config` 取得共同設定。
-- SSL 金鑰路徑可統一使用：
-  - `SSL_KEY_PATH=/ssl/private.key`
-  - `SSL_CRT_PATH=/ssl/certificate.crt`
+- 多個服務透過 `from shared.config import ...` 讀取共同設定。
+- 同一類安全檢查優先放在 `shared`，避免每個服務各自實作。
+
+## 憑證路徑慣例
+
+建議在所有服務統一設定：
+
+- `SSL_KEY_PATH=/ssl/private.key`
+- `SSL_CRT_PATH=/ssl/certificate.crt`
+
+可讓 Docker Compose 與 Kubernetes 配置維持一致。

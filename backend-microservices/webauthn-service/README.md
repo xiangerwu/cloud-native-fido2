@@ -1,8 +1,13 @@
 # webauthn-service
 
-WebAuthn 流程微服務，負責註冊/登入 challenge 與 assertion 驗證。
+WebAuthn 核心流程服務，負責：
 
-## 主要路由
+- 註冊 begin / finish
+- 登入 begin / finish
+- assertion 驗證與登入紀錄整合
+- 舊版 API 相容
+
+## 路由
 
 ### 健康檢查
 
@@ -30,21 +35,30 @@ POST /authentication/verify-credential
 POST /authentication/user-log
 ```
 
-## 與其他服務互動
+## 依賴服務
 
-- 呼叫 identity-service：
-  - user / credential / session / login log
-- 註冊完成後同步呼叫 ldap-service：
-  - `POST /ldap-api`（action=`create`）
-- 呼叫 token-service：
-  - `POST /token/fido2/exchange`
-  - `GET /oauth2/me`（`/authentication/user-log` 授權驗證）
+- identity-service：使用者 / 憑證 / session / 登入紀錄儲存
+- ldap-service：註冊後同步使用者與權限
+- token-service：交換或驗證 token
+
+## 常用環境變數
+
+- `ORIGIN`
+- `RP_ID`
+- `IDENTITY_SERVICE_URL`
+- `TOKEN_SERVICE_URL`
+- `LDAP_SERVICE_URL`
+- `TOKEN_COOKIE_NAME`（預設 `fido2_token`）
+- `TOKEN_COOKIE_SECURE`
+- `TOKEN_COOKIE_SAMESITE`
+- `SSL_KEY_PATH`
+- `SSL_CRT_PATH`
 
 ## 安全重點
 
-- `/authentication/user-log` 必須帶有效 token（cookie 或 bearer）。
-- 使用者只能查詢自己的登入紀錄。
-- 註冊完成若 LDAP 同步失敗，會回滾 identity 資料，避免 LDAP/DB 帳號不一致。
+- `/authentication/user-log` 需有效 token（cookie 或 bearer）。
+- 僅允許查詢 token 對應使用者的登入紀錄。
+- 註冊完成若 LDAP 同步失敗，會回滾 identity 資料，避免資料不一致。
 
 ## 啟動
 
@@ -55,7 +69,7 @@ pip install -r requirements.txt
 python app.py
 ```
 
-### Docker（在專案根目錄）
+### Docker（專案根目錄）
 
 ```bash
 docker compose up -d --build webauthn-service

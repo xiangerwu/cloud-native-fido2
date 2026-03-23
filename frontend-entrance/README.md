@@ -1,37 +1,63 @@
 # frontend-entrance
 
-整合版本的入口前端（由 `web_entrance` 整理而來）。
-目前統一透過專案根目錄 `docker-compose.yml` 啟動（已整合 `pdp-service`）。
+入口前端服務（Flask），提供：
+
+- 卡片入口頁
+- 註冊 / 登入流程轉發
+- 授權檢查（對接 PDP）
+- LDAP 管理頁（`/ldap-admin`）
+
+## 主要路由
+
+```http
+GET  /
+GET  /health
+POST /register-begin
+POST /register-end
+POST /login-begin
+POST /login-end
+GET  /whoami
+POST /check_permission
+GET  /ldap-admin
+POST /ldap-api
+GET  /rick-roll
+```
 
 ## 目錄
+
 - `app.py`：Flask 入口
+- `config/global_config.py`：JWT / PDP / 通用設定
 - `templates/`：頁面模板
-- `static/`：前端資源（含整合後圖片、CSS、JS）
-- `config/global_config.py`：PDP 與 JWT 相關設定
+- `static/`：CSS / JS / 圖片 / 卡片資料
 - `Dockerfile`：映像建置
+
 ## 啟動（Docker Compose）
+
 在專案根目錄執行：
 
-```powershell
+```bash
 docker compose up -d --build frontend-entrance
 ```
 
-啟動後預設連到 `http://localhost:5000`  
+入口：`http://localhost:5000/`  
 健康檢查：`http://localhost:5000/health`
 
-## 可調整環境變數
-- `RP_ID`（預設 `localhost`）
-- `ORIGIN`（預設 `http://localhost:5000`）
-- `CORS_ORIGINS`（預設 `http://localhost:5000,http://localhost:5500`）
-- `PDP_URL`（預設 `http://pdp-service:1919/`）
-- `PDP_TIMEOUT`（預設 `25`）
-- `FIDO2_JWKS`（預設 `http://token-service:5003/oauth2/jwks.json`）
-- `FORCE_HTTPS`（預設 `false`）
+## 常用環境變數
 
-可在同資料夾新增 `.env` 覆蓋。
+- `ORIGIN`
+- `CORS_ORIGINS`
+- `PDP_URL`
+- `PDP_TIMEOUT`
+- `FIDO2_JWKS`
+- `FORCE_HTTPS`
 
-## 只用 Dockerfile 啟動
-```powershell
+可於本目錄建立 `.env` 覆寫預設值（`.env.example` 可作為範本）。
+
+## 單獨啟動（不經 compose）
+
+```bash
 docker build -t frontend-entrance:latest .
-docker run -d --name frontend-entrance -p 5000:5000 -e PDP_URL=http://pdp-service:1919/ frontend-entrance:latest
+docker run -d --name frontend-entrance -p 5000:5000 \
+  -e PDP_URL=http://pdp-service:1919/ \
+  frontend-entrance:latest
 ```

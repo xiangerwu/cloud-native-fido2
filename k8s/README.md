@@ -1,25 +1,36 @@
-# K8S 部署設定
+# Kubernetes 部署說明
 
-本資料夾提供 `MicroService_Fido2` 的 Kubernetes 基礎部署設定（Namespace/Deployment/Service/Ingress）。
+本目錄提供 `MicroService_Fido2` 在 Kubernetes 的基礎部署清單，包含：
 
-## 1) 先準備映像
+- Namespace
+- ConfigMap
+- Deployment / Service
+- Ingress
+- identity-service PVC
 
-請先把以下映像推到你的 registry，或在叢集節點可直接拉取：
+## 1) 前置條件
 
-- `microservice_fido2-frontend-entrance:latest`
-- `microservice_fido2-frontend-fido2:latest`
-- `microservice_fido2-identity-service:latest`
-- `microservice_fido2-webauthn-service:latest`
-- `microservice_fido2-token-service:latest`
-- `microservice_fido2-ldap-service:latest`
-- `microservice_fido2-pdp-service:latest`
+- 叢集可用 `kubectl` 操作
+- 已安裝 Ingress Controller（例如 NGINX Ingress）
+- 已可拉取或可存取下列映像
 
-## 2) 設定憑證與 TLS
+```text
+microservice_fido2-frontend-entrance:latest
+microservice_fido2-frontend-fido2:latest
+microservice_fido2-identity-service:latest
+microservice_fido2-webauthn-service:latest
+microservice_fido2-token-service:latest
+microservice_fido2-ldap-service:latest
+microservice_fido2-pdp-service:latest
+```
 
-專案根目錄已提供共用憑證資料夾 `SSL/`，請先建立 K8S Secret：
+## 2) 建立憑證 Secret
+
+先建立 namespace 與憑證 Secret：
 
 ```bash
 kubectl create namespace microservice-fido2
+
 kubectl -n microservice-fido2 create secret generic microservice-fido2-ssl \
   --from-file=private.key=SSL/private.key \
   --from-file=certificate.crt=SSL/certificate.crt
@@ -29,15 +40,13 @@ kubectl -n microservice-fido2 create secret tls microservice-fido2-tls \
   --cert SSL/certificate.crt
 ```
 
-若你不想直接使用 `SSL/` 檔案，也可以改用 `secret-template.yaml` 手動填值後再 `kubectl apply -f`。
-
-## 3) 套用部署
+## 3) 套用清單
 
 ```bash
 kubectl apply -k k8s/
 ```
 
-## 4) 檢查狀態
+## 4) 驗證部署
 
 ```bash
 kubectl -n microservice-fido2 get pods
@@ -45,7 +54,14 @@ kubectl -n microservice-fido2 get svc
 kubectl -n microservice-fido2 get ingress
 ```
 
-## 5) 重要提醒
+## 5) 常見調整
 
-- 目前 identity-service 仍使用 SQLite，因此使用 `identity-db-pvc` 單副本模式。
-- `RP_ID`、Ingress host、`ORIGIN` 請改成你的正式網域，避免 WebAuthn origin 驗證失敗。
+- 修改 `configmap.yaml` 的 `RP_ID` 與各服務對外網域
+- 修改 `ingress.yaml` 的 host 與 TLS secret
+- 依你的 registry 調整 `deployments.yaml` 的 image
+
+## 6) 重要限制
+
+- 目前 identity-service 使用 SQLite + PVC，建議僅作單副本或開發用途。
+- 正式環境建議改為外部資料庫（例如 PostgreSQL）再搭配 migration。
+- `RP_ID`、Ingress host、`ORIGIN` 必須一致，否則 WebAuthn 會出現 origin 驗證失敗。

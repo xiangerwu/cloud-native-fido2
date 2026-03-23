@@ -3,11 +3,11 @@
 ## 1) 必要條件
 
 - Docker Desktop（含 Docker Compose）
-- 可用的 1919 / 5000 / 5001 / 5002 / 5003 / 5004 / 5500 連接埠
+- 可用連接埠：`1919`、`5000`、`5001`、`5002`、`5003`、`5004`、`5500`
 
 ## 2) 憑證目錄
 
-專案根目錄使用 `SSL/` 作為共用金鑰目錄：
+專案根目錄使用 `SSL/` 作為共用憑證目錄：
 
 ```text
 SSL/
@@ -15,62 +15,55 @@ SSL/
 └─ certificate.crt
 ```
 
-若檔案不存在，`token-service` 啟動時會自動產生開發用 RSA key/cert。
+- 若你已準備好憑證，請直接放入上述兩個檔案。
+- 若缺檔案，`token-service` 啟動時可自動產生開發用 RSA key/cert（僅建議開發環境）。
 
-## 3) 啟動完整棧
+## 3) 啟動完整系統
 
 在專案根目錄執行：
 
 ```bash
 docker compose up --build -d
-```
-
-檢查狀態：
-
-```bash
 docker compose ps
 ```
 
-## 4) 開啟系統
+## 4) 主要入口
 
 - 入口站：`http://localhost:5000/`
-- 前端：`http://localhost:5500/`
-- identity 健康檢查：`http://localhost:5001/`
-- webauthn 健康檢查：`http://localhost:5002/`
-- token 健康檢查：`http://localhost:5003/`
-- ldap 健康檢查：`http://localhost:5004/health`
-- pdp 健康檢查：`http://localhost:1919/health`
+- FIDO2 前端：`http://localhost:5500/`
+- identity-service：`http://localhost:5001/`
+- webauthn-service：`http://localhost:5002/`
+- token-service：`http://localhost:5003/`
+- ldap-service 健康檢查：`http://localhost:5004/health`
+- pdp-service 健康檢查：`http://localhost:1919/health`
 
 ## 5) 常用指令
 
-查看日誌：
-
 ```bash
+# 查看全部服務日誌
+docker compose logs -f
+
+# 查看單一服務日誌
 docker compose logs -f frontend-fido2
-docker compose logs -f frontend-entrance
-docker compose logs -f identity-service
 docker compose logs -f webauthn-service
-docker compose logs -f token-service
-docker compose logs -f ldap-service
-docker compose logs -f pdp-service
-```
 
-停止服務：
-
-```bash
+# 停止並移除容器
 docker compose down
-```
 
-## 6) 後端-only 模式（不啟動前端）
-
-在專案根目錄執行：
-
-```bash
+# 僅啟動後端服務
 docker compose up --build -d identity-service webauthn-service token-service ldap-service pdp-service
 ```
 
-## 7) 安全重點（目前）
+## 6) 驗收最小流程
 
-- 前端已阻擋 `GET /api/identity/internal/*`。
-- 登入紀錄需走 `POST /api/webauthn/authentication/user-log`，且需有效 token。
-- `frontend-test` 已移除，不再作為主線部署。
+1. 開啟 `http://localhost:5500/`
+2. 完成一次 WebAuthn 註冊
+3. 完成一次登入
+4. 確認可讀取使用者清單與登入紀錄
+5. 測試登出與清除資料
+
+## 7) 注意事項
+
+- 前端不可直接存取 `identity-service /internal/*`。
+- 登入紀錄查詢需走 `POST /api/webauthn/authentication/user-log` 並帶有效 token。
+- 正式環境請使用正式憑證、正式網域與 HTTPS。
