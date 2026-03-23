@@ -14,12 +14,6 @@ spec:
       annotations:
         kuma.io/sidecar-injection: "disabled"
     spec:
-      nodeSelector:
-        kubernetes.io/hostname: k8s-cloud-master
-      tolerations:
-        - key: node-role.kubernetes.io/control-plane
-          operator: Exists
-          effect: NoSchedule
       dnsPolicy: None
       dnsConfig:
         nameservers:
@@ -100,12 +94,6 @@ spec:
       annotations:
         kuma.io/sidecar-injection: "disabled"
     spec:
-      nodeSelector:
-        kubernetes.io/hostname: k8s-cloud-master
-      tolerations:
-        - key: node-role.kubernetes.io/control-plane
-          operator: Exists
-          effect: NoSchedule
       dnsPolicy: None
       dnsConfig:
         nameservers:
@@ -177,12 +165,6 @@ spec:
       annotations:
         kuma.io/sidecar-injection: "disabled"
     spec:
-      nodeSelector:
-        kubernetes.io/hostname: k8s-cloud-master
-      tolerations:
-        - key: node-role.kubernetes.io/control-plane
-          operator: Exists
-          effect: NoSchedule
       dnsPolicy: None
       dnsConfig:
         nameservers:
@@ -273,12 +255,6 @@ spec:
       annotations:
         kuma.io/sidecar-injection: "disabled"
     spec:
-      nodeSelector:
-        kubernetes.io/hostname: k8s-cloud-master
-      tolerations:
-        - key: node-role.kubernetes.io/control-plane
-          operator: Exists
-          effect: NoSchedule
       dnsPolicy: None
       dnsConfig:
         nameservers:
@@ -379,12 +355,6 @@ spec:
       annotations:
         kuma.io/sidecar-injection: "disabled"
     spec:
-      nodeSelector:
-        kubernetes.io/hostname: k8s-cloud-master
-      tolerations:
-        - key: node-role.kubernetes.io/control-plane
-          operator: Exists
-          effect: NoSchedule
       dnsPolicy: None
       dnsConfig:
         nameservers:
@@ -476,12 +446,6 @@ spec:
       annotations:
         kuma.io/sidecar-injection: "disabled"
     spec:
-      nodeSelector:
-        kubernetes.io/hostname: k8s-cloud-master
-      tolerations:
-        - key: node-role.kubernetes.io/control-plane
-          operator: Exists
-          effect: NoSchedule
       dnsPolicy: None
       dnsConfig:
         nameservers:
@@ -559,12 +523,6 @@ spec:
       annotations:
         kuma.io/sidecar-injection: "disabled"
     spec:
-      nodeSelector:
-        kubernetes.io/hostname: k8s-cloud-master
-      tolerations:
-        - key: node-role.kubernetes.io/control-plane
-          operator: Exists
-          effect: NoSchedule
       dnsPolicy: None
       dnsConfig:
         nameservers:

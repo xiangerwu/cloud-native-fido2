@@ -78,3 +78,9 @@ kubectl -n microservice-fido2 get pvc
 - 正式環境建議改為外部資料庫（例如 PostgreSQL）再搭配 migration。
 - `RP_ID`、Ingress host、`ORIGIN` 必須一致，否則 WebAuthn 會出現 origin 驗證失敗。
 - `hostPath` 依賴節點本機路徑，屬開發/驗證配置，不建議直接用於正式環境。
+
+## 7) Kuma Sidecar 單服務測試
+
+若要先用單一服務驗證 sidecar 注入，請參考：
+
+- `k8s/SIDECAR_CANARY.md`
