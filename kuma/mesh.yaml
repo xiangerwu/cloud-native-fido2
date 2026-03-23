@@ -1,5 +1,5 @@
 apiVersion: kuma.io/v1alpha1
 kind: Mesh
 metadata:
-  name: fido2-mesh
+  name: default
 spec: {}

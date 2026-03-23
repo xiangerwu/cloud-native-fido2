@@ -79,3 +79,17 @@ docker compose down
 - 系統架構：[backend-microservices/ARCHITECTURE.md](./backend-microservices/ARCHITECTURE.md)
 - Kubernetes 部署：[k8s/README.md](./k8s/README.md)
 - Kuma 設定：[kuma/README.md](./kuma/README.md)
+- 部署報告：[report.md](./report.md)
+
+## 最新 Kubernetes 狀態（2026-03-23）
+
+- `microservice-fido2` namespace 內 7 個 deployment 皆為 `READY 1/1`
+- 7 個服務 Pod 皆為 `Running`
+- `identity-db-pvc` 已 `Bound`
+- Ingress 已建立：`fido2.local`、`entrance.local`
+
+注意：
+
+- 目前 `k8s/` 清單採用「**可直接啟動**」配置，優先確保服務可運行。
+- 由於環境網路限制，現行配置在 namespace 層級將 Kuma sidecar injection 設為 `disabled`。
+- 若要重啟完整 Kuma sidecar/mTLS，請先完成網路路徑驗證後再分階段啟用。

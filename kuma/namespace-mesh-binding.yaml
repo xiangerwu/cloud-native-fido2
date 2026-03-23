@@ -4,7 +4,7 @@ metadata:
   name: microservice-fido2
   labels:
     kuma.io/sidecar-injection: enabled
-    kuma.io/mesh: fido2-mesh
+    kuma.io/mesh: default
   annotations:
     kuma.io/sidecar-injection: "enabled"
-    kuma.io/mesh: fido2-mesh
+    kuma.io/mesh: default

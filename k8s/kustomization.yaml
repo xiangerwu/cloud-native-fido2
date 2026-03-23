@@ -5,6 +5,7 @@ namespace: microservice-fido2
 
 resources:
   - namespace.yaml
+  - kuma-traffic-permission-allow-namespace.yaml
   - configmap.yaml
   - identity-pvc.yaml
   - deployments.yaml

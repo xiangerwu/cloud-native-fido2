@@ -11,11 +11,41 @@ spec:
     metadata:
       labels:
         app: frontend-entrance
+      annotations:
+        kuma.io/sidecar-injection: "disabled"
     spec:
+      nodeSelector:
+        kubernetes.io/hostname: k8s-cloud-master
+      tolerations:
+        - key: node-role.kubernetes.io/control-plane
+          operator: Exists
+          effect: NoSchedule
+      dnsPolicy: None
+      dnsConfig:
+        nameservers:
+          - 10.96.0.10
+          - 192.168.21.2
+        searches:
+          - microservice-fido2.svc.cluster.local
+          - svc.cluster.local
+          - cluster.local
+      hostAliases:
+        - ip: "151.101.0.223"
+          hostnames:
+            - pypi.org
+            - files.pythonhosted.org
+      volumes:
+        - name: frontend-entrance-src
+          hostPath:
+            path: /home/k8s-cloud-admin/cloud-native-fido2/frontend-entrance
+            type: Directory
       containers:
         - name: frontend-entrance
-          image: microservice_fido2-frontend-entrance:latest
+          image: python:3.11-slim
           imagePullPolicy: IfNotPresent
+          command: ["/bin/sh", "-lc"]
+          args:
+            - pip install --no-cache-dir --index-url https://pypi.org/simple --trusted-host pypi.org --trusted-host files.pythonhosted.org -r /app/requirements.txt && gunicorn -w 4 -b 0.0.0.0:5000 --chdir /app app:application
           ports:
             - containerPort: 5000
           env:
@@ -37,18 +67,21 @@ spec:
             - name: FIDO2_JWKS
               value: "http://token-service:5003/oauth2/jwks.json"
             - name: FORCE_HTTPS
-              value: "true"
+              value: "false"
+          volumeMounts:
+            - name: frontend-entrance-src
+              mountPath: /app
           readinessProbe:
             httpGet:
               path: /health
               port: 5000
-            initialDelaySeconds: 8
+            initialDelaySeconds: 120
             periodSeconds: 10
           livenessProbe:
             httpGet:
               path: /health
               port: 5000
-            initialDelaySeconds: 20
+            initialDelaySeconds: 240
             periodSeconds: 20
 ---
 apiVersion: apps/v1
@@ -64,10 +97,37 @@ spec:
     metadata:
       labels:
         app: frontend-fido2
+      annotations:
+        kuma.io/sidecar-injection: "disabled"
     spec:
+      nodeSelector:
+        kubernetes.io/hostname: k8s-cloud-master
+      tolerations:
+        - key: node-role.kubernetes.io/control-plane
+          operator: Exists
+          effect: NoSchedule
+      dnsPolicy: None
+      dnsConfig:
+        nameservers:
+          - 10.96.0.10
+          - 192.168.21.2
+        searches:
+          - microservice-fido2.svc.cluster.local
+          - svc.cluster.local
+          - cluster.local
+      hostAliases:
+        - ip: "151.101.0.223"
+          hostnames:
+            - pypi.org
+            - files.pythonhosted.org
+      volumes:
+        - name: frontend-fido2-src
+          hostPath:
+            path: /home/k8s-cloud-admin/cloud-native-fido2/frontend-fido2
+            type: Directory
       containers:
         - name: frontend-fido2
-          image: microservice_fido2-frontend-fido2:latest
+          image: nginx:1.27-alpine
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 80
@@ -78,6 +138,16 @@ spec:
               value: "http://webauthn-service:5002"
             - name: API_TOKEN
               value: "http://token-service:5003"
+          volumeMounts:
+            - name: frontend-fido2-src
+              mountPath: /usr/share/nginx/html/static
+              subPath: static
+            - name: frontend-fido2-src
+              mountPath: /usr/share/nginx/html
+              subPath: templates
+            - name: frontend-fido2-src
+              mountPath: /etc/nginx/conf.d/default.conf
+              subPath: nginx.conf
           readinessProbe:
             httpGet:
               path: /
@@ -104,8 +174,38 @@ spec:
     metadata:
       labels:
         app: identity-service
+      annotations:
+        kuma.io/sidecar-injection: "disabled"
     spec:
+      nodeSelector:
+        kubernetes.io/hostname: k8s-cloud-master
+      tolerations:
+        - key: node-role.kubernetes.io/control-plane
+          operator: Exists
+          effect: NoSchedule
+      dnsPolicy: None
+      dnsConfig:
+        nameservers:
+          - 10.96.0.10
+          - 192.168.21.2
+        searches:
+          - microservice-fido2.svc.cluster.local
+          - svc.cluster.local
+          - cluster.local
+      hostAliases:
+        - ip: "151.101.0.223"
+          hostnames:
+            - pypi.org
+            - files.pythonhosted.org
       volumes:
+        - name: identity-src
+          hostPath:
+            path: /home/k8s-cloud-admin/cloud-native-fido2/backend-microservices/identity-service
+            type: Directory
+        - name: shared-src
+          hostPath:
+            path: /home/k8s-cloud-admin/cloud-native-fido2/backend-microservices/shared
+            type: Directory
         - name: ssl
           secret:
             secretName: microservice-fido2-ssl
@@ -114,8 +214,11 @@ spec:
             claimName: identity-db-pvc
       containers:
         - name: identity-service
-          image: microservice_fido2-identity-service:latest
+          image: python:3.11-slim
           imagePullPolicy: IfNotPresent
+          command: ["/bin/sh", "-lc"]
+          args:
+            - pip install --no-cache-dir --index-url https://pypi.org/simple --trusted-host pypi.org --trusted-host files.pythonhosted.org -r /app/requirements.txt && python /app/app.py
           ports:
             - containerPort: 5001
           env:
@@ -126,28 +229,32 @@ spec:
             - name: ORIGIN
               value: "https://fido2.local,https://token.local"
             - name: DB_PATH
-              value: "/app/Database/fido2_user.db"
+              value: "/data/fido2_user.db"
             - name: SSL_KEY_PATH
               value: "/ssl/private.key"
             - name: SSL_CRT_PATH
               value: "/ssl/certificate.crt"
           volumeMounts:
+            - name: identity-src
+              mountPath: /app
+            - name: shared-src
+              mountPath: /shared
             - name: ssl
               mountPath: /ssl
               readOnly: true
             - name: identity-db
-              mountPath: /app/Database
+              mountPath: /data
           readinessProbe:
             httpGet:
               path: /
               port: 5001
-            initialDelaySeconds: 8
+            initialDelaySeconds: 30
             periodSeconds: 10
           livenessProbe:
             httpGet:
               path: /
               port: 5001
-            initialDelaySeconds: 20
+            initialDelaySeconds: 60
             periodSeconds: 20
 ---
 apiVersion: apps/v1
@@ -163,15 +270,48 @@ spec:
     metadata:
       labels:
         app: webauthn-service
+      annotations:
+        kuma.io/sidecar-injection: "disabled"
     spec:
+      nodeSelector:
+        kubernetes.io/hostname: k8s-cloud-master
+      tolerations:
+        - key: node-role.kubernetes.io/control-plane
+          operator: Exists
+          effect: NoSchedule
+      dnsPolicy: None
+      dnsConfig:
+        nameservers:
+          - 10.96.0.10
+          - 192.168.21.2
+        searches:
+          - microservice-fido2.svc.cluster.local
+          - svc.cluster.local
+          - cluster.local
+      hostAliases:
+        - ip: "151.101.0.223"
+          hostnames:
+            - pypi.org
+            - files.pythonhosted.org
       volumes:
+        - name: webauthn-src
+          hostPath:
+            path: /home/k8s-cloud-admin/cloud-native-fido2/backend-microservices/webauthn-service
+            type: Directory
+        - name: shared-src
+          hostPath:
+            path: /home/k8s-cloud-admin/cloud-native-fido2/backend-microservices/shared
+            type: Directory
         - name: ssl
           secret:
             secretName: microservice-fido2-ssl
       containers:
         - name: webauthn-service
-          image: microservice_fido2-webauthn-service:latest
+          image: python:3.11-slim
           imagePullPolicy: IfNotPresent
+          command: ["/bin/sh", "-lc"]
+          args:
+            - pip install --no-cache-dir --index-url https://pypi.org/simple --trusted-host pypi.org --trusted-host files.pythonhosted.org -r /app/requirements.txt && python /app/app.py
           ports:
             - containerPort: 5002
           env:
@@ -203,6 +343,10 @@ spec:
             - name: TOKEN_COOKIE_SAMESITE
               value: "Lax"
           volumeMounts:
+            - name: webauthn-src
+              mountPath: /app
+            - name: shared-src
+              mountPath: /shared
             - name: ssl
               mountPath: /ssl
               readOnly: true
@@ -210,13 +354,13 @@ spec:
             httpGet:
               path: /
               port: 5002
-            initialDelaySeconds: 8
+            initialDelaySeconds: 30
             periodSeconds: 10
           livenessProbe:
             httpGet:
               path: /
               port: 5002
-            initialDelaySeconds: 20
+            initialDelaySeconds: 60
             periodSeconds: 20
 ---
 apiVersion: apps/v1
@@ -232,15 +376,48 @@ spec:
     metadata:
       labels:
         app: token-service
+      annotations:
+        kuma.io/sidecar-injection: "disabled"
     spec:
+      nodeSelector:
+        kubernetes.io/hostname: k8s-cloud-master
+      tolerations:
+        - key: node-role.kubernetes.io/control-plane
+          operator: Exists
+          effect: NoSchedule
+      dnsPolicy: None
+      dnsConfig:
+        nameservers:
+          - 10.96.0.10
+          - 192.168.21.2
+        searches:
+          - microservice-fido2.svc.cluster.local
+          - svc.cluster.local
+          - cluster.local
+      hostAliases:
+        - ip: "151.101.0.223"
+          hostnames:
+            - pypi.org
+            - files.pythonhosted.org
       volumes:
+        - name: token-src
+          hostPath:
+            path: /home/k8s-cloud-admin/cloud-native-fido2/backend-microservices/token-service
+            type: Directory
+        - name: shared-src
+          hostPath:
+            path: /home/k8s-cloud-admin/cloud-native-fido2/backend-microservices/shared
+            type: Directory
         - name: ssl
           secret:
             secretName: microservice-fido2-ssl
       containers:
         - name: token-service
-          image: microservice_fido2-token-service:latest
+          image: python:3.11-slim
           imagePullPolicy: IfNotPresent
+          command: ["/bin/sh", "-lc"]
+          args:
+            - pip install --no-cache-dir --index-url https://pypi.org/simple --trusted-host pypi.org --trusted-host files.pythonhosted.org -r /app/requirements.txt && python /app/app.py
           ports:
             - containerPort: 5003
           env:
@@ -263,6 +440,10 @@ spec:
             - name: TOKEN_COOKIE_SAMESITE
               value: "Lax"
           volumeMounts:
+            - name: token-src
+              mountPath: /app
+            - name: shared-src
+              mountPath: /shared
             - name: ssl
               mountPath: /ssl
               readOnly: true
@@ -270,13 +451,13 @@ spec:
             httpGet:
               path: /
               port: 5003
-            initialDelaySeconds: 8
+            initialDelaySeconds: 30
             periodSeconds: 10
           livenessProbe:
             httpGet:
               path: /
               port: 5003
-            initialDelaySeconds: 20
+            initialDelaySeconds: 60
             periodSeconds: 20
 ---
 apiVersion: apps/v1
@@ -292,11 +473,41 @@ spec:
     metadata:
       labels:
         app: ldap-service
+      annotations:
+        kuma.io/sidecar-injection: "disabled"
     spec:
+      nodeSelector:
+        kubernetes.io/hostname: k8s-cloud-master
+      tolerations:
+        - key: node-role.kubernetes.io/control-plane
+          operator: Exists
+          effect: NoSchedule
+      dnsPolicy: None
+      dnsConfig:
+        nameservers:
+          - 10.96.0.10
+          - 192.168.21.2
+        searches:
+          - microservice-fido2.svc.cluster.local
+          - svc.cluster.local
+          - cluster.local
+      hostAliases:
+        - ip: "151.101.0.223"
+          hostnames:
+            - pypi.org
+            - files.pythonhosted.org
+      volumes:
+        - name: ldap-src
+          hostPath:
+            path: /home/k8s-cloud-admin/cloud-native-fido2/backend-microservices/ldap-service
+            type: Directory
       containers:
         - name: ldap-service
-          image: microservice_fido2-ldap-service:latest
+          image: python:3.11-slim
           imagePullPolicy: IfNotPresent
+          command: ["/bin/sh", "-lc"]
+          args:
+            - pip install --no-cache-dir --index-url https://pypi.org/simple --trusted-host pypi.org --trusted-host files.pythonhosted.org -r /app/requirements.txt && python /app/app.py
           ports:
             - containerPort: 5004
           env:
@@ -316,17 +527,20 @@ spec:
               value: "http://identity-service:5001"
             - name: IDENTITY_SYNC_TIMEOUT
               value: "8"
+          volumeMounts:
+            - name: ldap-src
+              mountPath: /app
           readinessProbe:
             httpGet:
               path: /health
               port: 5004
-            initialDelaySeconds: 8
+            initialDelaySeconds: 30
             periodSeconds: 10
           livenessProbe:
             httpGet:
               path: /health
               port: 5004
-            initialDelaySeconds: 20
+            initialDelaySeconds: 60
             periodSeconds: 20
 ---
 apiVersion: apps/v1
@@ -342,15 +556,44 @@ spec:
     metadata:
       labels:
         app: pdp-service
+      annotations:
+        kuma.io/sidecar-injection: "disabled"
     spec:
+      nodeSelector:
+        kubernetes.io/hostname: k8s-cloud-master
+      tolerations:
+        - key: node-role.kubernetes.io/control-plane
+          operator: Exists
+          effect: NoSchedule
+      dnsPolicy: None
+      dnsConfig:
+        nameservers:
+          - 10.96.0.10
+          - 192.168.21.2
+        searches:
+          - microservice-fido2.svc.cluster.local
+          - svc.cluster.local
+          - cluster.local
+      hostAliases:
+        - ip: "151.101.0.223"
+          hostnames:
+            - pypi.org
+            - files.pythonhosted.org
       volumes:
+        - name: pdp-src
+          hostPath:
+            path: /home/k8s-cloud-admin/cloud-native-fido2/backend-microservices/pdp-service
+            type: Directory
         - name: ssl
           secret:
             secretName: microservice-fido2-ssl
       containers:
         - name: pdp-service
-          image: microservice_fido2-pdp-service:latest
+          image: python:3.11-slim
           imagePullPolicy: IfNotPresent
+          command: ["/bin/sh", "-lc"]
+          args:
+            - pip install --no-cache-dir --index-url https://pypi.org/simple --trusted-host pypi.org --trusted-host files.pythonhosted.org -r /app/requirements.txt && gunicorn -w 4 -b 0.0.0.0:1919 --chdir /app app:application
           ports:
             - containerPort: 1919
           env:
@@ -387,6 +630,8 @@ spec:
             - name: SSL_CRT_PATH
               value: "/ssl/certificate.crt"
           volumeMounts:
+            - name: pdp-src
+              mountPath: /app
             - name: ssl
               mountPath: /ssl
               readOnly: true
@@ -394,11 +639,11 @@ spec:
             httpGet:
               path: /health
               port: 1919
-            initialDelaySeconds: 8
+            initialDelaySeconds: 30
             periodSeconds: 10
           livenessProbe:
             httpGet:
               path: /health
               port: 1919
-            initialDelaySeconds: 20
+            initialDelaySeconds: 60
             periodSeconds: 20

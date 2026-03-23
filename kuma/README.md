@@ -21,8 +21,8 @@ kubectl apply -k kuma/
 
 會建立或調整：
 
-- `Mesh`：`fido2-mesh`
-- namespace `microservice-fido2` 的 mesh 綁定與 sidecar injection
+- `Mesh`：`default`
+- namespace `microservice-fido2` 的 mesh 綁定與 sidecar injection（`default` mesh）
 - 同 namespace 互通的 `TrafficPermission`（先採寬鬆策略）
 
 ## 3) 重新啟動工作負載

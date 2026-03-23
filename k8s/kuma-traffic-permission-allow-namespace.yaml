@@ -1,0 +1,12 @@
+apiVersion: kuma.io/v1alpha1
+kind: TrafficPermission
+mesh: default
+metadata:
+  name: allow-microservice-fido2-namespace
+spec:
+  sources:
+    - match:
+        k8s.kuma.io/namespace: microservice-fido2
+  destinations:
+    - match:
+        k8s.kuma.io/namespace: microservice-fido2
