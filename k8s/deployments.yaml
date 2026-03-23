@@ -46,7 +46,7 @@ spec:
             - name: FIDO2_JWKS
               value: "http://token-service:5003/oauth2/jwks.json"
             - name: FORCE_HTTPS
-              value: "true"
+              value: "false"
           readinessProbe:
             httpGet:
               path: /health
@@ -153,7 +153,7 @@ spec:
             - name: ORIGIN
               value: "https://fido2.local,https://token.local"
             - name: DB_PATH
-              value: "/app/Database/fido2_user.db"
+              value: "/data/fido2_user.db"
             - name: SSL_KEY_PATH
               value: "/ssl/private.key"
             - name: SSL_CRT_PATH
@@ -163,7 +163,7 @@ spec:
               mountPath: /ssl
               readOnly: true
             - name: identity-db
-              mountPath: /app/Database
+              mountPath: /data
           readinessProbe:
             httpGet:
               path: /
