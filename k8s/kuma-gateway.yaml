@@ -1,0 +1,95 @@
+apiVersion: kuma.io/v1alpha1
+kind: MeshGateway
+mesh: default
+metadata:
+  name: microservice-fido2-gateway
+spec:
+  selectors:
+    - match:
+        kuma.io/service: microservice-fido2-gateway_kuma-system_svc
+  conf:
+    listeners:
+      - port: 30090
+        protocol: TCP
+        tags:
+          port: tcp-30090
+      - port: 30443
+        protocol: HTTPS
+        tls:
+          mode: TERMINATE
+          certificates:
+            - secret: microservice-fido2-gateway-cert
+        tags:
+          port: https-30443
+---
+apiVersion: kuma.io/v1alpha1
+kind: MeshGatewayInstance
+metadata:
+  name: microservice-fido2-gateway
+  namespace: kuma-system
+  labels:
+    kuma.io/mesh: default
+spec:
+  replicas: 1
+  serviceType: NodePort
+---
+apiVersion: kuma.io/v1alpha1
+kind: MeshTCPRoute
+metadata:
+  name: microservice-fido2-gateway-entrance
+  namespace: kuma-system
+  labels:
+    kuma.io/mesh: default
+spec:
+  targetRef:
+    kind: MeshGateway
+    name: microservice-fido2-gateway
+    tags:
+      port: tcp-30090
+  to:
+    - targetRef:
+        kind: Mesh
+      rules:
+        - default:
+            backendRefs:
+              - kind: MeshService
+                name: frontend-entrance_microservice-fido2_svc_5000
+---
+apiVersion: kuma.io/v1alpha1
+kind: MeshHTTPRoute
+metadata:
+  name: microservice-fido2-gateway-entrance-https
+  namespace: kuma-system
+  labels:
+    kuma.io/mesh: default
+spec:
+  targetRef:
+    kind: Mesh
+    proxyTypes:
+      - Gateway
+  to:
+    - targetRef:
+        kind: MeshService
+        name: frontend-entrance_microservice-fido2_svc_5000
+      rules:
+        - matches:
+            - path:
+                type: PathPrefix
+                value: /
+          default:
+            backendRefs:
+              - kind: MeshService
+                name: frontend-entrance_microservice-fido2_svc_5000
+---
+apiVersion: kuma.io/v1alpha1
+kind: TrafficPermission
+mesh: default
+metadata:
+  name: allow-from-gateway-to-microservice-fido2
+spec:
+  sources:
+    - match:
+        kuma.io/service: microservice-fido2-gateway_kuma-system_svc
+  destinations:
+    - match:
+        k8s.kuma.io/namespace: microservice-fido2

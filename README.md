@@ -81,15 +81,19 @@ docker compose down
 - Kuma 設定：[kuma/README.md](./kuma/README.md)
 - 部署報告：[report.md](./report.md)
 
-## 最新 Kubernetes 狀態（2026-03-23）
+## Kubernetes 目前預設（2026-03-24）
 
-- `microservice-fido2` namespace 內 7 個 deployment 皆為 `READY 1/1`
-- 7 個服務 Pod 皆為 `Running`
-- `identity-db-pvc` 已 `Bound`
-- Ingress 已建立：`fido2.local`、`entrance.local`
+- `k8s/` 預設為 **image-based 部署**（GHCR `ghcr.io/xiangerwu/...:main`）。
+- namespace `microservice-fido2` 預設啟用 Kuma sidecar injection：
+  - `kuma.io/sidecar-injection: enabled`
+  - `kuma.io/mesh: default`
+- 所有核心服務 deployment 預設都有 `nodeAffinity` 排除 control-plane，避免工作負載落在 master/control-plane 節點。
+- `nginx-edge` 為邊界反向代理，對外提供 `80/443` 並轉發到叢集內服務。
 
-注意：
+建議每次部署後用下列指令取得「當下真實狀態」：
 
-- 目前 `k8s/` 清單採用「**可直接啟動**」配置，優先確保服務可運行。
-- 由於環境網路限制，現行配置在 namespace 層級將 Kuma sidecar injection 設為 `disabled`。
-- 若要重啟完整 Kuma sidecar/mTLS，請先完成網路路徑驗證後再分階段啟用。
+```bash
+kubectl get nodes -o wide
+kubectl -n microservice-fido2 get deploy,po,svc,ingress -o wide
+kubectl -n kuma-system get deploy,po,svc -o wide
+```

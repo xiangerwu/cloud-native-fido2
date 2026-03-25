@@ -1,0 +1,10 @@
+apiVersion: kuma.io/v1alpha1
+kind: MeshTLS
+metadata:
+  name: microservice-fido2-mtls-strict
+spec:
+  targetRef:
+    kind: Mesh
+  rules:
+    - default:
+        mode: Strict

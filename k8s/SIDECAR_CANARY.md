@@ -22,11 +22,15 @@ kubectl -n microservice-fido2 get dataplanes.kuma.io
 
 - Kuma control plane 為 `Running`
 - 專案服務目前穩定
-- 目前 `microservice-fido2` 尚未大量注入 sidecar（dataplane 可為空）
+- 了解目前 namespace 預設是否為 `kuma.io/sidecar-injection=enabled`
 
 ## Canary 注入方式（只針對單一服務）
 
-> 重點：namespace 維持 `kuma.io/sidecar-injection=disabled`，避免全域注入。
+目前專案預設為 namespace 層級 `enabled`。若要做 canary，建議先將 namespace 改成 `disabled`，再只對單一 deployment 啟用：
+
+```bash
+kubectl label namespace microservice-fido2 kuma.io/sidecar-injection=disabled --overwrite
+```
 
 針對目標 deployment（以 `token-service` 為例）加註解：
 
@@ -95,6 +99,12 @@ kubectl -n microservice-fido2 rollout status deploy/token-service --timeout=300s
 ```bash
 kubectl -n microservice-fido2 get pods -l app=token-service -o jsonpath='{range .items[*]}{.metadata.name}{" => "}{.spec.containers[*].name}{"\n"}{end}'
 kubectl -n microservice-fido2 get dataplanes.kuma.io
+```
+
+若要恢復「全 namespace 預設注入」：
+
+```bash
+kubectl label namespace microservice-fido2 kuma.io/sidecar-injection=enabled --overwrite
 ```
 
 ## 分階段擴大建議

@@ -115,7 +115,7 @@ def register_begin():
     log(f"🔍 使用者 {username} 開始 Fido2 註冊流程（不先檢查 AD）")
 
     # ✅ 使用 Fido2 的統一處理函式
-    return connect_pip_fido2(endpoint="register", payload={"username": username})
+    return connect_pip_fido2(endpoint="register/begin", payload={"username": username})
 
 
 """ 註冊路由-結束 """
@@ -141,7 +141,7 @@ def register_end():
     log(f"🔍 收到註冊資料: {data}")
     # ✅ 呼叫 FIDO2 儲存憑證
     result, error = connect_pip_fido2(
-        endpoint="register/store-credential",
+        endpoint="register/finish",
         payload=data,
         raw_mode=True,  # ← 改成 raw_mode，拿資料不直接回傳
     )
@@ -194,7 +194,7 @@ def login_begin():
 
     # ✅ 使用封裝後的函式
     return connect_pip_fido2(
-        endpoint="authentication/verify-username", payload={"username": username}
+        endpoint="authentication/begin", payload={"username": username}
     )
 
 
@@ -223,7 +223,7 @@ def login_end():
 
     # ✅ 取得 FIDO2 發回的 JWT
     fido2_result, err = connect_pip_fido2(
-        endpoint="authentication/verify-credential",
+        endpoint="authentication/finish",
         payload={"username": username, "credential": credential},
         include_source_dist=True,
         expect_token=True,

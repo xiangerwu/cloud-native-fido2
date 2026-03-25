@@ -1,93 +1,69 @@
-# 部署問題與解決報告
+# 部署問題、修正方式與目前成果報告
 
-日期：2026-03-23  
+日期：2026-03-24  
 專案：`MicroService_Fido2`
 
-## 1) 問題與解決方式
+## 1) 已確認與已修正問題
 
-### 問題 A：Kubernetes 無法拉取專案自訂映像
-- 現象：
-  - 多個服務 `ImagePullBackOff`
-  - 嘗試拉取 `docker.io/library/microservice_fido2-*:latest` 失敗
-- 原因：
-  - 這些映像是專案本地命名，不存在公開 registry
-- 解決：
-  - 將 `k8s/deployments.yaml` 調整為可直接運行模式：
-    - 使用 `python:3.11-slim` / `nginx:1.27-alpine`
-    - 以 `hostPath` 掛載專案程式碼
-    - 啟動時安裝相依套件並啟動服務
+### 問題 A：Kubernetes 嘗試拉取不存在的本地映像名稱
+- 現象：`ImagePullBackOff`，目標映像為 `docker.io/library/microservice_fido2-*:latest`
+- 原因：部署清單仍引用本地 compose 命名，非可拉取 registry 映像
+- 修正：`k8s/deployments.yaml` 全面改為 GHCR 映像（`ghcr.io/xiangerwu/cloud-native-fido2-*:main`）
 
-### 問題 B：`identity-service` PVC Pending
-- 現象：
-  - `identity-db-pvc` 長時間 `Pending`
-- 原因：
-  - 叢集無預設 StorageClass 與可用 PV
-- 解決：
-  - 建立靜態 PV `identity-db-pv` 並成功綁定 PVC
-  - `identity-db-pvc` 轉為 `Bound`
+### 問題 B：邊界代理設定不穩定（寫死 ClusterIP）
+- 現象：service 重新建立後，`nginx-edge` upstream 可能失效
+- 原因：`proxy_pass` 直接寫死服務 ClusterIP
+- 修正：`k8s/nginx-edge.yaml` 改為 Kubernetes Service FQDN：
+  - `frontend-fido2.microservice-fido2.svc.cluster.local`
+  - `frontend-entrance.microservice-fido2.svc.cluster.local`
+  - `token-service.microservice-fido2.svc.cluster.local`
 
-### 問題 C：Pod 內 DNS / 套件安裝失敗
-- 現象：
-  - `pip` 無法解析或連線套件來源
-- 原因：
-  - 叢集 DNS 路徑在該環境不穩定，且 mesh 注入路徑增加複雜度
-- 解決：
-  - deployment 設定 `dnsPolicy: None` 與 `dnsConfig`
-  - nameserver 加入 `192.168.21.2`
-  - 補齊 `searches` 確保 service 短名可解析
-  - 套件來源固定官方 PyPI：`https://pypi.org/simple`
-  - 加入 `hostAliases`（`pypi.org` / `files.pythonhosted.org`）
+### 問題 C：`nginx-edge` 容器映像誤設
+- 現象：`nginx-edge` deployment 使用了前端映像
+- 原因：先前清單調整時 image 欄位被帶錯
+- 修正：`k8s/nginx-edge.yaml` 改為 `nginx:1.27-alpine`
 
-### 問題 D：Kuma sidecar 導致服務啟動不穩
-- 現象：
-  - sidecar 注入後，部分服務持續重啟或探針失敗
-- 解決：
-  - 現階段先把 namespace 設為 `kuma.io/sidecar-injection: disabled`
-  - 保留 mesh 與 policy 物件，讓後續可分階段恢復 sidecar
+### 問題 D：服務路由與 WebAuthn 流程路徑不一致
+- 現象：註冊/登入流程出現 404 或流程中斷
+- 修正：
+  - `backend-microservices/pdp-service/app.py`：PDP 對 WebAuthn 轉發路徑改為標準 begin/finish
+  - `backend-microservices/pdp-service/config/global_config.py`：修正 URL join，避免雙斜線或拼接錯誤
 
-### 問題 E：`identity-service` 程式碼被 DB 掛載路徑覆蓋
-- 現象：
-  - `ModuleNotFoundError: Database.db_manager`
-- 原因：
-  - PVC 掛在 `/app/Database`，覆蓋到原本程式碼檔
-- 解決：
-  - DB 路徑改為 `/data/fido2_user.db`
-  - PVC 掛載改為 `/data`
+### 問題 E：前端在非安全情境呼叫 WebAuthn
+- 現象：`WebAuthn create 錯誤: SecurityError/DOMException: The operation is insecure`
+- 修正：`frontend-entrance/static/js/script.js` 新增 secure-context 檢查與 HTTP->HTTPS 導轉保護
 
-### 問題 F：`frontend-entrance` readiness 長期不通過
-- 現象：
-  - deployment 長時間 `0/1`
-- 原因：
-  - 啟動時 pip 安裝耗時，probe 太早執行
-  - `FORCE_HTTPS=true` 影響健康檢查路徑
-- 解決：
-  - 拉長 readiness/liveness 初始延遲
-  - `FORCE_HTTPS` 改為 `false`
+### 問題 F：排程不應落在 control-plane
+- 目標：業務服務不佔用 master/control-plane
+- 修正：`k8s/deployments.yaml` 與 `k8s/nginx-edge.yaml` 均採 `nodeAffinity` 排除 `node-role.kubernetes.io/control-plane`
 
-## 2) 目前成果（最終狀態）
+## 2) 目前設定基線
 
-`microservice-fido2` namespace 內：
+- 部署模式：image-based（GHCR）
+- 命名空間：`microservice-fido2`
+- Mesh：Kuma（`namespace.yaml` 預設 `kuma.io/sidecar-injection=enabled`）
+- 對外入口：
+  - Ingress（`fido2.local` / `entrance.local`）
+  - `nginx-edge`（host 80/443）
+- CoreDNS 上游策略（建議）：`forward . 192.168.21.2 { force_tcp; health_check 5s }`
 
-- Deployments：7/7 `READY 1/1`
-- Pods：7/7 `Running`
-- Services：7 個 ClusterIP 全建立
-- Ingress：`microservice-fido2-ingress` 已建立
-- PVC：`identity-db-pvc` 已 `Bound`
+## 3) 這次同步更新檔案
 
-## 3) 已更新文件與設定
+- `README.md`
+- `k8s/README.md`
+- `k8s/SIDECAR_CANARY.md`
+- `k8s/nginx-edge.yaml`
+- `report.md`
 
-- 根目錄文件：
-  - `README.md`（新增最新 Kubernetes 狀態與限制說明）
-- Kubernetes 文件：
-  - `k8s/README.md`（更新為現行可運行配置）
-- Kubernetes 清單：
-  - `k8s/deployments.yaml`
-  - `k8s/namespace.yaml`
-  - `k8s/kustomization.yaml`
-  - `k8s/kuma-traffic-permission-allow-namespace.yaml`
+## 4) 目前成果摘要
 
-## 4) 後續建議
+- 清單與文件已對齊「Kuma + image-based + worker-only scheduling」方向
+- 已移除 `nginx-edge` 對 ClusterIP 的硬編碼，降低 service IP 漂移風險
+- 已補齊 WebAuthn 安全情境檢查與 PDP/WebAuthn 路由一致性
+- 文件已改為可重現的檢查方式（命令導向），不再使用容易過期的單次狀態快照
 
-1. 生產環境建議改回 image-based 部署（CI 建映像 + registry），避免 runtime pip 安裝。  
-2. 若要恢復 Kuma sidecar/mTLS，建議逐服務分批開啟並做連通性驗證。  
-3. `identity-service` 建議改外部資料庫（PostgreSQL/MySQL）取代 SQLite + hostPath/PV 組合。  
+## 5) 尚待環境層驗證（非程式碼）
+
+- Worker 節點到外網（GHCR、PyPI）連通性
+- Worker 節點到 DNS 伺服器 `192.168.21.2:53`（TCP）可達性
+- Kuma gateway/control-plane 在該叢集網路路徑下的長時間穩定性

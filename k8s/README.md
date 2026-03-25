@@ -109,7 +109,35 @@ kubectl -n microservice-fido2 get ingress
 - 依你的 registry 與 tag 調整 `deployments.yaml` 的 image
 - 若使用 private registry，部署中需加上 `imagePullSecrets`
 
-## 7) 重要限制
+## 7) Kuma 與排程預設
+
+- `namespace.yaml` 預設已啟用 Kuma 注入（`kuma.io/sidecar-injection=enabled`）
+- `deployments.yaml` 預設排除 control-plane 節點，確保業務工作負載跑在 worker
+- `nginx-edge.yaml`：
+  - 使用 `nginx:1.27-alpine`
+  - 對外提供 80/443（`hostNetwork + hostPort`）
+  - 反向代理 upstream 使用 Kubernetes Service FQDN（避免寫死 ClusterIP）
+
+## 8) DNS 建議（叢集環境）
+
+若你環境指定 CoreDNS 上游為 `192.168.21.2`，建議在 Corefile forward 區塊使用：
+
+```txt
+forward . 192.168.21.2 {
+    force_tcp
+    health_check 5s
+}
+```
+
+變更後請重啟與檢查：
+
+```bash
+kubectl -n kube-system rollout restart deployment coredns
+kubectl -n kube-system rollout status deployment coredns
+kubectl -n kube-system logs deploy/coredns --tail=100
+```
+
+## 9) 重要限制
 
 - 目前 identity-service 使用 SQLite + PVC，建議僅作單副本或開發用途。
 - 正式環境建議改為外部資料庫（例如 PostgreSQL）再搭配 migration。

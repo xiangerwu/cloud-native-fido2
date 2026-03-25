@@ -396,7 +396,9 @@ def connect_pip_fido2(
         raw_mode=True → 成功: (資料, None)，失敗: (None, 錯誤訊息)
     """
     try:
-        post_url = PIPS["Fido2"] + endpoint
+        base_url = (PIPS.get("Fido2") or "").rstrip("/")
+        normalized_endpoint = (endpoint or "").lstrip("/")
+        post_url = f"{base_url}/{normalized_endpoint}"
         if include_source_dist:
             payload["source"] = PDP_SOURCE
             payload["dist"] = PDP_DIST

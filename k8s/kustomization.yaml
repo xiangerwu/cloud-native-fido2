@@ -6,8 +6,10 @@ namespace: microservice-fido2
 resources:
   - namespace.yaml
   - kuma-traffic-permission-allow-namespace.yaml
+  - kuma-meshtls-strict.yaml
   - configmap.yaml
   - identity-pvc.yaml
   - deployments.yaml
   - services.yaml
   - ingress.yaml
+  - nginx-edge.yaml

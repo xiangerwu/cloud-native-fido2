@@ -308,6 +308,7 @@ async function sendRequest(url, method, data) {
 async function handleRegister(event) {
     event.preventDefault();
     event.stopPropagation();
+    if (!ensureSecureWebAuthnContext()) return;
     const username = getUsernameFromEvent(event);
     // 取得使用者名稱
     if (!username) return alert("請先輸入使用者名稱");
@@ -391,6 +392,7 @@ async function handleRegister(event) {
 async function handleLogin(event) {
     event.preventDefault();
     event.stopPropagation();
+    if (!ensureSecureWebAuthnContext()) return;
     const username = getUsernameFromEvent(event);
     if (!username) return alert("請先輸入使用者名稱");
     try {
@@ -554,6 +556,29 @@ function NetworkError(message) {
     if (error.includes("NetworkError")) {
         alert("網路錯誤，請檢查網路連線！");
         return true;
+    }
+    return false;
+}
+
+// 函式名稱: ensureSecureWebAuthnContext
+// 作用: 確保 WebAuthn 在安全內容下執行；不安全時導向 HTTPS。
+// 參數: 無
+// 回傳: boolean - 是否可繼續執行 WebAuthn
+function ensureSecureWebAuthnContext() {
+    const host = window.location.hostname;
+    const isLocalhost = host === "localhost" || host === "127.0.0.1";
+    const secure = window.isSecureContext || window.location.protocol === "https:" || isLocalhost;
+    if (secure) return true;
+
+    try {
+        const httpsUrl = new URL(window.location.href);
+        httpsUrl.protocol = "https:";
+        if (httpsUrl.port === "30090") httpsUrl.port = "30443";
+        if (httpsUrl.port === "80") httpsUrl.port = "443";
+        alert("目前是非 HTTPS 環境，WebAuthn 無法使用，將自動跳轉到 HTTPS。");
+        window.location.href = httpsUrl.toString();
+    } catch (err) {
+        alert("目前是非 HTTPS 環境，請改用 HTTPS 後再重試註冊/登入。");
     }
     return false;
 }
