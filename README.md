@@ -7,7 +7,7 @@ FIDO2 / WebAuthn 微服務專案。此分支目前以 Kubernetes 部署為主線
 - 改為以 GHCR 映像為主的部署流程
 - 補齊 `nginx-edge` 邊界代理與 TLS 入口
 - 預設排除 control-plane 節點排程
-- 將 Kuma sidecar、gateway 與 mTLS 設定納入 `k8s/`
+- 將 Kuma 設定從 `k8s/` 拆分回 `kuma/`
 - 修正 PDP 與 WebAuthn 路徑銜接、入口前端 secure-context 檢查
 
 ## 服務組成
@@ -39,12 +39,12 @@ cloud-native-fido2/
 
 ## 目前部署主線
 
-`k8s/` 目前是這個分支的主要部署入口，預設基線如下：
+`k8s/` 與 `kuma/` 已明確拆分：
 
 - namespace：`microservice-fido2`
 - 映像來源：`ghcr.io/xiangerwu/cloud-native-fido2-*:main`
-- 套用方式：`kubectl apply -k k8s/`
-- Kuma：namespace 預設啟用 sidecar injection
+- 應用部署：`kubectl apply -k k8s/`
+- Mesh / sidecar / gateway：`kubectl apply -k kuma/`
 - 邊界入口：`nginx-edge` 以 `hostNetwork + hostPort 80/443` 提供南北向流量入口
 - 服務排程：核心 workload 預設排除 `control-plane` 節點
 - 儲存：`identity-service` 使用 PVC 掛載 SQLite 資料庫
@@ -62,8 +62,9 @@ cloud-native-fido2/
 1. 準備可拉取的映像
    使用 GitHub Actions 自動發佈，或執行 `scripts/build-images.sh` / `scripts/build-images.ps1`
 2. 建立 namespace 與 TLS / SSL secret
-3. 套用清單
-4. 驗證 Pod、Service、Ingress 與 Kuma dataplane 狀態
+3. 套用應用清單
+4. 視需要再套用 Kuma 清單
+5. 驗證 Pod、Service、Ingress 與 Kuma dataplane 狀態
 
 常用指令：
 
@@ -79,6 +80,7 @@ kubectl -n microservice-fido2 create secret tls microservice-fido2-tls \
   --cert SSL/certificate.crt
 
 kubectl apply -k k8s/
+kubectl apply -k kuma/
 
 kubectl -n microservice-fido2 get deploy,po,svc,ingress -o wide
 kubectl -n microservice-fido2 get pods
@@ -114,7 +116,7 @@ docker compose ps
 - `k8s/nginx-edge.yaml` 使用 `nginx:1.27-alpine` 並改走 Service FQDN，避免寫死 ClusterIP
 - `frontend-entrance/static/js/script.js` 增加 WebAuthn secure-context 檢查與 HTTP 轉 HTTPS 保護
 - `backend-microservices/pdp-service/` 修正 PDP 對 WebAuthn 的路徑轉發
-- `k8s/namespace.yaml`、`k8s/kuma-meshtls-strict.yaml`、`k8s/kuma-traffic-permission-allow-namespace.yaml` 對齊目前 Kuma 預設
+- `kuma/` 目錄已獨立承載 namespace binding、mTLS、traffic policy 與 gateway 設定
 
 ## 文件索引
 

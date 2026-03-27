@@ -4,4 +4,6 @@ kind: Kustomization
 resources:
   - namespace-mesh-binding.yaml
   - mesh.yaml
+  - meshtls-strict.yaml
   - traffic-permission-allow-namespace.yaml
+  - mesh-gateway.yaml

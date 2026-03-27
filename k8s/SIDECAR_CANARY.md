@@ -26,7 +26,7 @@ kubectl -n microservice-fido2 get dataplanes.kuma.io
 
 ## Canary 注入方式（只針對單一服務）
 
-目前專案預設為 namespace 層級 `enabled`。若要做 canary，建議先將 namespace 改成 `disabled`，再只對單一 deployment 啟用：
+若 `kuma/namespace-mesh-binding.yaml` 已讓 namespace 預設為 `enabled`，要做 canary 建議先將 namespace 改成 `disabled`，再只對單一 deployment 啟用：
 
 ```bash
 kubectl label namespace microservice-fido2 kuma.io/sidecar-injection=disabled --overwrite

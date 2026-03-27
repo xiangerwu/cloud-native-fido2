@@ -1,6 +1,6 @@
 # Kubernetes 部署說明
 
-本目錄提供 `MicroService_Fido2` 在 Kubernetes 的基礎部署清單，包含：
+本目錄提供 `MicroService_Fido2` 的應用部署清單，只包含一般 Kubernetes 物件，不再混放 Kuma mesh 設定。內容包含：
 
 - Namespace
 - ConfigMap
@@ -94,6 +94,12 @@ kubectl -n microservice-fido2 create secret tls microservice-fido2-tls \
 kubectl apply -k k8s/
 ```
 
+若要啟用 Kuma，請另外套用：
+
+```bash
+kubectl apply -k kuma/
+```
+
 ## 5) 驗證部署
 
 ```bash
@@ -109,11 +115,10 @@ kubectl -n microservice-fido2 get ingress
 - 依你的 registry 與 tag 調整 `deployments.yaml` 的 image
 - 若使用 private registry，部署中需加上 `imagePullSecrets`
 
-## 7) Kuma 與排程預設
+## 7) 目錄邊界與排程預設
 
-- `namespace.yaml` 預設已啟用 Kuma 注入（`kuma.io/sidecar-injection=enabled`）
-- `kuma-meshtls-strict.yaml` 與 `kuma-traffic-permission-allow-namespace.yaml` 會一起套用，採 `MeshTLS + MeshTrafficPermission` 組合
-- `kuma-gateway.yaml` 已納入 `kustomization`，但目前主線入口仍是 `nginx-edge`
+- `k8s/namespace.yaml` 只負責建立 namespace 本體
+- Kuma 的 namespace binding、`MeshTLS`、`MeshTrafficPermission`、gateway 與 route 已移到 `kuma/`
 - `deployments.yaml` 預設排除 control-plane 節點，確保業務工作負載跑在 worker
 - `nginx-edge.yaml`：
   - 使用 `nginx:1.27-alpine`

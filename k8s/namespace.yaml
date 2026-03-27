@@ -2,9 +2,3 @@ apiVersion: v1
 kind: Namespace
 metadata:
   name: microservice-fido2
-  labels:
-    kuma.io/sidecar-injection: enabled
-    kuma.io/mesh: default
-  annotations:
-    kuma.io/sidecar-injection: "enabled"
-    kuma.io/mesh: default

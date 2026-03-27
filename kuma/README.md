@@ -1,9 +1,6 @@
 # Kuma 設定說明
 
-本目錄提供 `MicroService_Fido2` 的 Kuma 初始配置，採兩階段導入：
-
-1. 先完成 sidecar 注入與 mesh 綁定
-2. 再逐步開啟 mTLS 與細粒度授權
+本目錄提供 `MicroService_Fido2` 的 Kuma 專用配置。所有 mesh、sidecar injection、mTLS、traffic policy 與 gateway 清單都集中在這裡，和 `k8s/` 的應用部署清單分開管理。
 
 ## 1) 安裝 Kuma 控制平面
 
@@ -24,7 +21,9 @@ kubectl apply -k kuma/
 - `Mesh`：`default`
 - `Mesh` mTLS（builtin CA）
 - namespace `microservice-fido2` 的 mesh 綁定與 sidecar injection（`default` mesh）
+- `MeshTLS` strict policy
 - 同 namespace 互通的 `MeshTrafficPermission`（先採寬鬆策略）
+- `MeshGateway`、`MeshGatewayInstance`、`MeshHTTPRoute`、`MeshTCPRoute`
 
 ## 3) 重新啟動工作負載
 
