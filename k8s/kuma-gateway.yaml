@@ -6,7 +6,7 @@ metadata:
 spec:
   selectors:
     - match:
-        kuma.io/service: microservice-fido2-gateway_kuma-system_svc
+        kuma.io/service: microservice-fido2-gateway_microservice-fido2_svc
   conf:
     listeners:
       - port: 30090
@@ -64,13 +64,15 @@ metadata:
     kuma.io/mesh: default
 spec:
   targetRef:
-    kind: Mesh
-    proxyTypes:
-      - Gateway
+    kind: MeshGateway
+    name: microservice-fido2-gateway
+    tags:
+      port: https-30443
   to:
     - targetRef:
-        kind: MeshService
-        name: frontend-entrance_microservice-fido2_svc_5000
+        kind: Mesh
+      hostnames:
+        - entrance.local
       rules:
         - matches:
             - path:
@@ -82,14 +84,18 @@ spec:
                 name: frontend-entrance_microservice-fido2_svc_5000
 ---
 apiVersion: kuma.io/v1alpha1
-kind: TrafficPermission
-mesh: default
+kind: MeshTrafficPermission
 metadata:
   name: allow-from-gateway-to-microservice-fido2
 spec:
-  sources:
-    - match:
-        kuma.io/service: microservice-fido2-gateway_kuma-system_svc
-  destinations:
-    - match:
-        k8s.kuma.io/namespace: microservice-fido2
+  targetRef:
+    kind: Dataplane
+    labels:
+      k8s.kuma.io/namespace: microservice-fido2
+  from:
+    - targetRef:
+        kind: MeshSubset
+        tags:
+          kuma.io/service: microservice-fido2-gateway_microservice-fido2_svc
+      default:
+        action: Allow

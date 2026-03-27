@@ -22,8 +22,9 @@ kubectl apply -k kuma/
 會建立或調整：
 
 - `Mesh`：`default`
+- `Mesh` mTLS（builtin CA）
 - namespace `microservice-fido2` 的 mesh 綁定與 sidecar injection（`default` mesh）
-- 同 namespace 互通的 `TrafficPermission`（先採寬鬆策略）
+- 同 namespace 互通的 `MeshTrafficPermission`（先採寬鬆策略）
 
 ## 3) 重新啟動工作負載
 
@@ -38,16 +39,8 @@ kubectl -n microservice-fido2 get pods
 kubectl -n microservice-fido2 get dataplanes
 ```
 
-## 5) 開啟 mTLS（第二階段）
+## 5) 下一步建議
 
-```bash
-kubectl apply -f kuma/mesh-mtls.yaml
-```
-
-建議先確認流量正常，再切換到更嚴格策略。
-
-## 6) 下一步建議
-
-- 依服務依賴拆分 `TrafficPermission`（例如 `webauthn -> identity/token/ldap`）
+- 依服務依賴拆分 `MeshTrafficPermission`（例如 `webauthn -> identity/token/ldap`）
 - mTLS 穩定後再逐步收斂跨服務連線白名單
 - 保留 Ingress 作為南北向入口，Kuma 專注管理東西向流量

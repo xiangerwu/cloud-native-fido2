@@ -7,6 +7,7 @@ spec:
     app: frontend-entrance
   ports:
     - name: http
+      appProtocol: http
       port: 5000
       targetPort: 5000
 ---
@@ -19,6 +20,7 @@ spec:
     app: frontend-fido2
   ports:
     - name: http
+      appProtocol: http
       port: 80
       targetPort: 80
 ---
@@ -31,6 +33,7 @@ spec:
     app: identity-service
   ports:
     - name: http
+      appProtocol: http
       port: 5001
       targetPort: 5001
 ---
@@ -43,6 +46,7 @@ spec:
     app: webauthn-service
   ports:
     - name: http
+      appProtocol: http
       port: 5002
       targetPort: 5002
 ---
@@ -55,6 +59,7 @@ spec:
     app: token-service
   ports:
     - name: http
+      appProtocol: http
       port: 5003
       targetPort: 5003
 ---
@@ -67,6 +72,7 @@ spec:
     app: ldap-service
   ports:
     - name: http
+      appProtocol: http
       port: 5004
       targetPort: 5004
 ---
@@ -79,5 +85,6 @@ spec:
     app: pdp-service
   ports:
     - name: http
+      appProtocol: http
       port: 1919
       targetPort: 1919
