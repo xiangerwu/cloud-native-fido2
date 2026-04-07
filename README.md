@@ -1,14 +1,14 @@
 # MicroService_Fido2
 
-FIDO2 / WebAuthn 微服務專案。此分支目前以 Kubernetes 部署為主線，結合 Kuma service mesh、GHCR image-based 發佈流程，以及一組可本機開發的 Docker Compose 組態。
+FIDO2 / WebAuthn 微服務專案。專案目前以 Kubernetes 部署為主線，結合 Kuma service mesh、GHCR image-based 發佈流程，以及一套可本機驗證的 Docker Compose 組態。
 
-最近幾個 `k8s` 分支 commit 已把文件與部署基線往下列方向收斂：
+目前 repo 的部署基線已整理為：
 
-- 改為以 GHCR 映像為主的部署流程
-- 補齊 `nginx-edge` 邊界代理與 TLS 入口
-- 預設排除 control-plane 節點排程
-- 將 Kuma 設定從 `k8s/` 拆分回 `kuma/`
-- 修正 PDP 與 WebAuthn 路徑銜接、入口前端 secure-context 檢查
+- 應用部署集中在 `k8s/`
+- Mesh、gateway、policy 與 Kuma GUI 入口集中在 `kuma/`
+- 對外 HTTPS 由 `nginx-edge` 提供
+- 預設以 `ghcr.io/xiangerwu/cloud-native-fido2-*:main` 作為映像來源
+- 保留 `docker compose` 供本機功能驗證
 
 ## 服務組成
 
@@ -57,6 +57,21 @@ cloud-native-fido2/
 
 若你修改 host，請同步調整 `RP_ID`、Ingress / edge host、`ORIGIN` 與憑證內容，否則 WebAuthn 會因 origin 驗證不一致失敗。
 
+## 流量拓樸
+
+目前 repo 內的主要入口分工如下：
+
+- `https://fido2.local` -> `nginx-edge` -> `frontend-fido2`
+- `https://entrance.local` -> `nginx-edge` -> `frontend-entrance`
+- `https://token.local` -> `nginx-edge` -> `token-service`
+- `http://<master-ip>:<ingress-nodeport>/` -> `ingress-nginx` -> `kuma-system/kuma-control-plane:5681`
+
+補充：
+
+- `k8s/nginx-edge.yaml` 內使用 Kubernetes Service FQDN 作為 upstream，避免寫死 ClusterIP
+- `kuma/kuma-gui-ingress.yaml` 目前採無 host、直接將 `/` 轉發到 `kuma-control-plane`
+- `kuma/kuma-gui-ingress-backup-host.yaml` 是備用方案，改用 `kuma.local` 這類專用 host 對外暴露 GUI/API，但預設不會套用
+
 ## Kubernetes 快速路徑
 
 1. 準備可拉取的映像
@@ -85,6 +100,7 @@ kubectl apply -k kuma/
 kubectl -n microservice-fido2 get deploy,po,svc,ingress -o wide
 kubectl -n microservice-fido2 get pods
 kubectl -n kuma-system get deploy,po,svc -o wide
+kubectl -n kuma-system get ingress kuma-gui
 ```
 
 若要進一步啟用或調整 Kuma，請看 `kuma/README.md` 與 `k8s/SIDECAR_CANARY.md`。
@@ -110,13 +126,24 @@ docker compose ps
 
 ## 近期重點修正
 
-根據最近幾個 commit 與 `report.md`，目前已明確處理的問題包含：
+根據目前 repo 內容與 `report.md`，已整理完成的部署重點包含：
 
 - `k8s/deployments.yaml` 改為 GHCR image-based 部署
-- `k8s/nginx-edge.yaml` 使用 `nginx:1.27-alpine` 並改走 Service FQDN，避免寫死 ClusterIP
+- `k8s/nginx-edge.yaml` 使用 `nginx:1.27-alpine`，以 `hostNetwork + hostPort` 提供 80/443 邊界入口
+- `k8s/nginx-edge.yaml` 改走 Service FQDN upstream，避免寫死 ClusterIP
 - `frontend-entrance/static/js/script.js` 增加 WebAuthn secure-context 檢查與 HTTP 轉 HTTPS 保護
 - `backend-microservices/pdp-service/` 修正 PDP 對 WebAuthn 的路徑轉發
-- `kuma/` 目錄已獨立承載 namespace binding、mTLS、traffic policy 與 gateway 設定
+- `kuma/` 目錄已獨立承載 namespace binding、mTLS、traffic policy、gateway 與 GUI ingress 設定
+
+## 建議閱讀順序
+
+若你是第一次接手這個 repo，建議按下面順序看文件：
+
+1. `README.md`：理解整體架構與入口分工
+2. `QUICK_START.md`：先在本機用 Docker Compose 跑通
+3. `k8s/README.md`：了解 Kubernetes 部署流程與映像準備
+4. `kuma/README.md`：了解 Kuma 控制平面、GUI 入口與 mesh policy
+5. `report.md`：查看近期修正背景與部署問題摘要
 
 ## 文件索引
 
